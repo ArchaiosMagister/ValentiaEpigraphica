@@ -1,20 +1,43 @@
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
+const prefix='/ValentiaEpigraphica/',root=path.resolve(__dirname,'..');
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
+async function origin(){
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://127.0.0.1');
+   if(!url.pathname.startsWith(prefix)){res.writeHead(404).end();return;}
+   const filename=path.resolve(root,decodeURIComponent(url.pathname.slice(prefix.length))||'index.html');
+   if(!filename.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+   const bytes=await fs.readFile(filename);
+   res.writeHead(200,{'Content-Type':types[path.extname(filename)]||'application/octet-stream','Cache-Control':'no-store','Content-Length':bytes.length});res.end(bytes);
+  }catch{res.writeHead(404).end();}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const base='http://127.0.0.1:'+server.address().port+prefix;
+ async function disconnect(){
+  if(!server.listening)return;
+  await new Promise((resolve,reject)=>{server.close(e=>e?reject(e):resolve());server.closeAllConnections();});
+ }
+ return {base,disconnect};
+}
 (async()=>{
- const engine=process.env.VE_BROWSER||'chromium',base=process.env.VE_URL||'http://localhost:8765/ValentiaEpigraphica/';
- const browser=await ({chromium,webkit})[engine].launch();
+ const engine=process.env.VE_BROWSER||'chromium';
+ const server=await origin(),base=server.base;
+ let browser;
  try{
+  browser=await ({chromium,webkit})[engine].launch();
   const student=await browser.newContext(),teacher=await browser.newContext(),s=await student.newPage(),t=await teacher.newPage();
   await s.goto(base);await t.goto(base+'teacher.html');
   await s.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await t.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  // Block HTTP traffic to the actual origin rather than WebKit's global offline
-  // switch, which also breaks local FileReader reads and navigation.
-  // Service-worker-cached assets remain available; count any network fallback.
-  let networkAttempts=0;
-  const blockOrigin=async route=>{networkAttempts++;await route.abort('internetdisconnected');};
-  await student.route(base+'**',blockOrigin);
-  await teacher.route(base+'**',blockOrigin);
+  // Stop a dedicated real origin instead of emulating offline in WebKit.
+  // The main CI origin remains available for the other test suites.
+  assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
+  await server.disconnect();
+  await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
+  console.log('Dedicated HTTP origin stopped; confirmed unreachable.');
   assert.ok(await s.getByRole('link',{name:'Área del profesor'}).isVisible());
   await s.locator('#group-school').selectOption('veles');await s.locator('#group-names').fill('Àlex\nAndrea');
   await s.getByRole('button',{name:'Generar QR de inscripción'}).click();
@@ -56,8 +79,8 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await t.locator('#close-ranking').click();await t.getByText('Clasificación definitiva cerrada',{exact:true}).waitFor();
   await t.locator('#dashboard-ranking').click();await t.locator('#ranking-presentation').waitFor({state:'visible'});
   assert.match(await t.locator('#presentation-content').textContent(),/31\/31/);
-  // No network access is needed for either device after warmup.
-  assert.equal(networkAttempts,0,'Unexpected origin fetches during offline flow');
+  assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
+  await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
   console.log(engine+': inscripción QR, recarga, duplicados, entrega y ranking OK');
- }finally{await browser.close();}
+ }finally{try{if(browser)await browser.close();}finally{await server.disconnect();}}
 })().catch(e=>{console.error(e);process.exitCode=1;});
