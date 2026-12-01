@@ -31,6 +31,9 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await t.locator('#teacher-private').waitFor({state:'visible'});
   t.on('dialog',d=>d.accept());
   await t.locator('#scan-file').setInputFiles({name:'inscripcion.png',mimeType:'image/png',buffer:Buffer.from(qrImage.png,'base64')});
+  try{await t.locator('#registration-confirmation').waitFor({timeout:10000});}catch(e){throw Error('No aparece confirmación QR: '+await t.locator('#teacher-status').textContent()+' · '+e.message);}
+  assert.match(await t.locator('#registration-preview').textContent(),/Àlex, Andrea/);
+  await t.locator('#accept-registration').click();
   await t.locator('#roster .roster-entry').waitFor();
   await t.getByText('Introducir código de respaldo',{exact:true}).click();
   assert.match(await t.locator('#roster').textContent(),/Àlex, Andrea/);
