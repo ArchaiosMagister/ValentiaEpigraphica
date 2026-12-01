@@ -41,14 +41,14 @@ globalThis.VE_DATA = {
           "explanation": "Los dedicantes honran a Quinto Junio Crates y lo llaman amigo."
         },
         {
-          "text": "¿Qué pista del texto sugiere que los dos dedicantes de Crates tuvieron un antiguo propietario común?",
+          "text": "¿Qué elemento de la onomástica romana puede sugerir que dos libertos tuvieron un patrono común?",
           "options": [
-            "El mismo praenomen: Gayo",
-            "El mismo nomen: Riccius/Riccia",
-            "El mismo cognomen: Crates"
+            "El mismo praenomen",
+            "El mismo nomen",
+            "El mismo cognomen"
           ],
           "correct": 1,
-          "explanation": "Comparten el *nomen* *Riccius/Riccia*. Es un indicio de un posible patrono común, no una prueba concluyente."
+          "explanation": "Los libertos solían adoptar el *nomen* de su patrono. Compartirlo es un indicio, no una prueba concluyente."
         }
       ],
       "lat": 39.4732235,
@@ -214,14 +214,14 @@ globalThis.VE_DATA = {
           "explanation": "El sintagma completo *Asclepio deo* está en dativo e identifica al destinatario de la dedicatoria: «al dios Asclepio»."
         },
         {
-          "text": "¿De qué era dios Asclepio?",
+          "text": "¿A qué declinación pertenece el sustantivo *deus, dei*?",
           "options": [
-            "De la medicina",
-            "Del comercio",
-            "De la guerra"
+            "Segunda declinación",
+            "Primera declinación",
+            "Tercera declinación"
           ],
           "correct": 0,
-          "explanation": "Asclepio era el dios de la medicina."
+          "explanation": "*Deus, dei* pertenece a la segunda declinación; *deo* es aquí dativo singular."
         },
         {
           "text": "¿Ante qué tipo de inscripción estamos?",
@@ -234,14 +234,14 @@ globalThis.VE_DATA = {
           "explanation": "Es una ofrenda al dios Asclepio. El destinatario aparece en *Asclepio deo*."
         },
         {
-          "text": "Según la tradición mitológica, ¿quién fue el padre de Asclepio y quién lo educó?",
+          "text": "¿En qué caso, género y número concuerdan *sevir* y *augustalis*?",
           "options": [
-            "Zeus y Prometeo",
-            "Apolo y Quirón",
-            "Hermes y Sileno"
+            "Dativo singular masculino",
+            "Nominativo singular masculino",
+            "Nominativo plural masculino"
           ],
           "correct": 1,
-          "explanation": "Asclepio era hijo de Apolo y fue educado por el centauro Quirón."
+          "explanation": "El adjetivo *augustalis* concuerda con *sevir* en nominativo singular masculino."
         }
       ],
       "lat": 39.4762275,
@@ -296,14 +296,14 @@ globalThis.VE_DATA = {
           "explanation": "*Quinti* es un genitivo que depende de *filiæ*: hija de Quinto."
         },
         {
-          "text": "¿Quiénes dedican las dos inscripciones?",
+          "text": "¿Qué relaciones familiares expresan los sustantivos *uxori* y *matri*, respectivamente?",
           "options": [
-            "Su marido y su hija",
-            "Su padre y su hijo",
-            "Dos emperadores"
+            "Esposa y madre",
+            "Madre e hija",
+            "Hermana y esposa"
           ],
           "correct": 0,
-          "explanation": "Marco Antonio Avito era su marido y Antonia Lépida, su hija."
+          "explanation": "*Uxor, uxoris* significa «esposa» y *mater, matris*, «madre». Las dos formas están en dativo singular."
         },
         {
           "text": "¿Ante qué tipo de inscripción estamos?",
@@ -366,14 +366,14 @@ globalThis.VE_DATA = {
           "explanation": "*Libertus* explica la condición del dedicante y está en nominativo."
         },
         {
-          "text": "¿Qué relación tenía Anatellon con Antonia Lépida?",
+          "text": "¿Qué relación social podía subsistir tras la manumisión de un esclavo?",
           "options": [
-            "Era su padre",
-            "Era su liberto",
-            "Era su marido"
+            "La relación entre dos magistrados",
+            "El vínculo de patronato entre patrono y liberto",
+            "La relación entre dos soldados"
           ],
           "correct": 1,
-          "explanation": "*LIB(ERTVS)* identifica al dedicante como liberto de Antonia."
+          "explanation": "El antiguo propietario pasaba a ser patrono del liberto; la manumisión no implicaba necesariamente la desaparición de todos sus vínculos."
         },
         {
           "text": "¿Ante qué tipo de inscripción estamos?",
@@ -506,14 +506,14 @@ globalThis.VE_DATA = {
           "explanation": "El genitivo especifica la provincia a la que está vinculado el legado."
         },
         {
-          "text": "¿Qué cargo desempeñaba Alio Máximo?",
+          "text": "¿A qué ámbito correspondía el cargo de *legatus iuridicus*?",
           "options": [
-            "Legado jurídico",
-            "Séviro augustal",
-            "Emperador"
+            "La administración de justicia",
+            "El culto imperial",
+            "La dirección de los espectáculos"
           ],
           "correct": 0,
-          "explanation": "El texto lo identifica como *legatus iuridicus*."
+          "explanation": "El legado jurídico desempeñaba funciones judiciales en la provincia."
         },
         {
           "text": "¿Ante qué tipo de inscripción estamos?",
@@ -614,3 +614,341 @@ globalThis.VE_DATA = {
     ]
   }
 };
+
+// Freeze the preceding questionnaire for existing sessions and encrypted backups.
+globalThis.VE_CURRENT_DATA = VE_DATA;
+const VE_OLD_QUESTIONS = {
+  "1": [
+    {
+      "text": "¿Qué función desempeña *Quinto Iunio Crati*?",
+      "options": [
+        "Sujeto",
+        "Complemento indirecto (destinatario)",
+        "Complemento directo"
+      ],
+      "correct": 1,
+      "explanation": "Es un dativo que identifica al destinatario de la dedicatoria."
+    },
+    {
+      "text": "¿Qué es un liberto?",
+      "options": [
+        "Un antiguo esclavo que ha obtenido la libertad",
+        "Un magistrado militar",
+        "Un esclavo recién vendido"
+      ],
+      "correct": 0,
+      "explanation": "La manumisión es el acto por el que un esclavo obtiene la libertad."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Honorífica",
+        "Sepulcral",
+        "Votiva"
+      ],
+      "correct": 0,
+      "explanation": "Los dedicantes honran a Quinto Junio Crates y lo llaman amigo."
+    },
+    {
+      "text": "¿Qué elemento de la onomástica romana puede sugerir que dos libertos tuvieron un patrono común?",
+      "options": [
+        "El mismo praenomen",
+        "El mismo nomen",
+        "El mismo cognomen"
+      ],
+      "correct": 1,
+      "explanation": "Los libertos solían adoptar el *nomen* de su patrono. Compartirlo es un indicio, no una prueba concluyente."
+    }
+  ],
+  "2": [
+    {
+      "text": "¿Qué función desempeña *Lucius Rubrius Eutyches*?",
+      "options": [
+        "Complemento indirecto",
+        "Sujeto (dedicante)",
+        "Complemento del nombre"
+      ],
+      "correct": 1,
+      "explanation": "Está en nominativo e identifica al dedicante."
+    },
+    {
+      "text": "¿A qué estaba vinculado el colegio de los séviros augustales?",
+      "options": [
+        "A la medicina",
+        "A la navegación",
+        "Al culto imperial"
+      ],
+      "correct": 2,
+      "explanation": "Los séviros augustales estaban vinculados al culto del emperador."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Sepulcral",
+        "Votiva",
+        "Honorífica"
+      ],
+      "correct": 2,
+      "explanation": "La dedicatoria honra a Eufemo y recuerda su cargo de séviro augustal."
+    }
+  ],
+  "3": [
+    {
+      "text": "¿Qué función desempeña *optimo* respecto a *amico*?",
+      "options": [
+        "Adjetivo que modifica al sustantivo",
+        "Complemento directo",
+        "Sujeto"
+      ],
+      "correct": 0,
+      "explanation": "*Optimo* concuerda con *amico* en dativo singular masculino."
+    },
+    {
+      "text": "¿Qué número representa la lectura *XXXXVI*?",
+      "options": [
+        "44 años",
+        "56 años",
+        "46 años"
+      ],
+      "correct": 2,
+      "explanation": "XXXXVI = 40 + 6."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Votiva",
+        "Honorífica",
+        "Sepulcral"
+      ],
+      "correct": 2,
+      "explanation": "Recuerda al difunto Aquilino e indica su edad mediante la fórmula *an(norum)*."
+    }
+  ],
+  "4": [
+    {
+      "text": "¿Qué función sintáctica desempeña el sintagma *Asclepio deo* en la inscripción?",
+      "options": [
+        "Sujeto de la dedicatoria",
+        "Complemento directo",
+        "Complemento indirecto (destinatario)"
+      ],
+      "correct": 2,
+      "explanation": "El sintagma completo *Asclepio deo* está en dativo e identifica al destinatario de la dedicatoria: «al dios Asclepio»."
+    },
+    {
+      "text": "¿A qué declinación pertenece el sustantivo *deus, dei*?",
+      "options": [
+        "Segunda declinación",
+        "Primera declinación",
+        "Tercera declinación"
+      ],
+      "correct": 0,
+      "explanation": "*Deus, dei* pertenece a la segunda declinación; *deo* es aquí dativo singular."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Honorífica",
+        "Sepulcral",
+        "Votiva"
+      ],
+      "correct": 2,
+      "explanation": "Es una ofrenda al dios Asclepio. El destinatario aparece en *Asclepio deo*."
+    },
+    {
+      "text": "¿En qué caso, género y número concuerdan *sevir* y *augustalis*?",
+      "options": [
+        "Dativo singular masculino",
+        "Nominativo singular masculino",
+        "Nominativo plural masculino"
+      ],
+      "correct": 1,
+      "explanation": "El adjetivo *augustalis* concuerda con *sevir* en nominativo singular masculino."
+    }
+  ],
+  "5": [
+    {
+      "text": "¿Qué función desempeña *Quinti* en *Quinti filiæ*?",
+      "options": [
+        "Sujeto",
+        "Complemento directo",
+        "Complemento del nombre"
+      ],
+      "correct": 2,
+      "explanation": "*Quinti* es un genitivo que depende de *filiæ*: hija de Quinto."
+    },
+    {
+      "text": "¿Qué relaciones familiares expresan los sustantivos *uxori* y *matri*, respectivamente?",
+      "options": [
+        "Esposa y madre",
+        "Madre e hija",
+        "Hermana y esposa"
+      ],
+      "correct": 0,
+      "explanation": "*Uxor, uxoris* significa «esposa» y *mater, matris*, «madre». Las dos formas están en dativo singular."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Sepulcral",
+        "Votiva",
+        "Honorífica"
+      ],
+      "correct": 2,
+      "explanation": "El esposo y la hija de Sertoria Máxima la honran con dos dedicatorias."
+    }
+  ],
+  "6": [
+    {
+      "text": "¿Qué función desempeña *libertus* respecto a *Anatellon*?",
+      "options": [
+        "Aposición",
+        "Complemento directo",
+        "Complemento del nombre"
+      ],
+      "correct": 0,
+      "explanation": "*Libertus* explica la condición del dedicante y está en nominativo."
+    },
+    {
+      "text": "¿Qué relación social podía subsistir tras la manumisión de un esclavo?",
+      "options": [
+        "La relación entre dos magistrados",
+        "El vínculo de patronato entre patrono y liberto",
+        "La relación entre dos soldados"
+      ],
+      "correct": 1,
+      "explanation": "El antiguo propietario pasaba a ser patrono del liberto; la manumisión no implicaba necesariamente la desaparición de todos sus vínculos."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Votiva",
+        "Honorífica",
+        "Sepulcral"
+      ],
+      "correct": 1,
+      "explanation": "Anatellon dedica un homenaje a Antonia Lépida, su antigua patrona."
+    }
+  ],
+  "7": [
+    {
+      "text": "¿Qué función desempeña *Valentini veterani et veteres*?",
+      "options": [
+        "Complemento indirecto",
+        "Sujeto (dedicantes)",
+        "Complemento directo"
+      ],
+      "correct": 1,
+      "explanation": "Los nominativos identifican a los grupos que dedican la inscripción."
+    },
+    {
+      "text": "¿Qué significa aquí *damnatio memoriæ*?",
+      "options": [
+        "La fundación de una colonia",
+        "La concesión de ciudadanía",
+        "La condena de la memoria, con borrado del nombre"
+      ],
+      "correct": 2,
+      "explanation": "La condena podía manifestarse mediante la eliminación de nombres e imágenes."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Honorífica",
+        "Sepulcral",
+        "Votiva"
+      ],
+      "correct": 0,
+      "explanation": "Los dos grupos de valentinos dedican un homenaje a Julia Mamea y enumeran sus títulos."
+    }
+  ],
+  "8": [
+    {
+      "text": "¿Qué función desempeña *provinciæ Hispaniæ Tarraconensis* respecto a *legatus iuridicus*?",
+      "options": [
+        "Complemento circunstancial de lugar",
+        "Complemento directo",
+        "Complemento del nombre"
+      ],
+      "correct": 2,
+      "explanation": "El genitivo especifica la provincia a la que está vinculado el legado."
+    },
+    {
+      "text": "¿A qué ámbito correspondía el cargo de *legatus iuridicus*?",
+      "options": [
+        "La administración de justicia",
+        "El culto imperial",
+        "La dirección de los espectáculos"
+      ],
+      "correct": 0,
+      "explanation": "El legado jurídico desempeñaba funciones judiciales en la provincia."
+    },
+    {
+      "text": "¿Ante qué tipo de inscripción estamos?",
+      "options": [
+        "Sepulcral",
+        "Votiva",
+        "Honorífica"
+      ],
+      "correct": 2,
+      "explanation": "Alio Máximo honra al emperador Probo mediante una dedicatoria que enumera sus títulos y virtudes."
+    }
+  ],
+  "recap": [
+    {
+      "text": "¿En qué casos aparecen habitualmente los dedicantes y los dedicatarios, respectivamente?",
+      "options": [
+        "Dativo y nominativo",
+        "Nominativo y dativo",
+        "Nominativo y genitivo"
+      ],
+      "correct": 1,
+      "explanation": "El dedicante aparece habitualmente en nominativo, como sujeto del verbo sobreentendido; el destinatario, en dativo."
+    },
+    {
+      "text": "¿Cómo desarrollarías la abreviatura *M.* en *M. Aquilio Aquilino* y en *M. Antonius Avitus*, respectivamente?",
+      "options": [
+        "Marcus y Marco",
+        "Marci y Marcus",
+        "Marco y Marcus"
+      ],
+      "correct": 2,
+      "explanation": "*Marco* está en dativo y *Marcus* en nominativo. El contexto permite determinar la flexión del nombre abreviado."
+    },
+    {
+      "text": "¿Cómo desarrollarías la abreviatura *F.* en *Antoniæ M. F. Lepidæ* y en *Antonia M. F. Lepida*, respectivamente?",
+      "options": [
+        "Filiæ y filia",
+        "Filia y filiæ",
+        "Filiæ y filius"
+      ],
+      "correct": 0,
+      "explanation": "La filiación concuerda en caso con el nombre femenino: *filiæ* en dativo en la inscripción VI y *filia* en nominativo en la V."
+    },
+    {
+      "text": "¿Qué particularidad gráfica presentan las palabras *VXORI* y *AVGVSTALIS* respecto a nuestra escritura habitual?",
+      "options": [
+        "La X representa una doble S",
+        "La V representa la vocal U",
+        "La I sustituye a la letra E"
+      ],
+      "correct": 1,
+      "explanation": "En la escritura monumental latina se emplea V tanto para la vocal U como para el sonido consonántico representado modernamente por V."
+    },
+    {
+      "text": "¿Qué diferencia hay entre los paréntesis de *LEG(ATVS)* y los corchetes de *[PI]ETATE*?",
+      "options": [
+        "Los paréntesis restituyen letras perdidas y los corchetes desarrollan abreviaturas",
+        "Ambos signos señalan letras borradas de manera intencionada",
+        "Los paréntesis desarrollan una abreviatura y los corchetes restituyen letras no conservadas"
+      ],
+      "correct": 2,
+      "explanation": "En esta edición, los paréntesis desarrollan una abreviatura y los corchetes cuadrados simples indican una restitución editorial de letras perdidas."
+    }
+  ]
+};
+globalThis.VE_LEGACY_DATA = {items:VE_DATA.items.map(x=>({...x,questions:VE_OLD_QUESTIONS[x.id]})),recap:{...VE_DATA.recap,questions:VE_OLD_QUESTIONS.recap}};
+// Choose the previous bank only for already registered student devices.
+if(typeof document!=='undefined'&&document.getElementById('main')){
+ try{const saved=JSON.parse(localStorage.getItem('valentia-epigraphica-v1')||'{}');if(saved?.group&&(!saved.bank||saved.bank==='legacy'))globalThis.VE_DATA=VE_LEGACY_DATA;}catch{}
+}

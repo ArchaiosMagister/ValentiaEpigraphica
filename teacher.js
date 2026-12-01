@@ -1,5 +1,5 @@
 'use strict';
-const C=VE_COMP,key='ve-teacher-vault-v1',$=id=>document.getElementById(id),status=(m,kind='')=>{const el=$('teacher-status');el.textContent=m;el.dataset.kind=kind;};
+const C=VE_COMP,key='ve-teacher-vault-v1',$=id=>document.getElementById(id),status=(m,kind='')=>{for(const id of ['teacher-status','dashboard-status']){const el=$(id);el.textContent=m;el.dataset.kind=kind;}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const empty=()=>({roster:[],records:[],excluded:[],sealed:false,closed:false});
 const pending=s=>s.roster.length-s.records.length-s.excluded.length;
@@ -40,7 +40,7 @@ function lock(){
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
  stop();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
- for(const id of ['roster-status','teacher-status','completion-summary'])$(id).textContent='';
+ for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
  loginStatus('Área bloqueada.');showLogin();
@@ -69,6 +69,7 @@ $('login-form').onsubmit=async e=>{
   if(prior===null&&!file)localStorage.removeItem('ve-teacher-results-v2');
   storedRaw=raw;session=next;vaultKey=opened.key;salt=opened.salt;unlocked=true;epoch++;
   $('restore-vault').value='';$('teacher-login').hidden=true;$('teacher-private').hidden=false;render();touch();
+  if(location.hash==='#ranking-panel')$('ranking-panel').scrollIntoView();
  }catch(e){loginStatus(e.message);}
  finally{done();$('unlock').disabled=loadFailed||!crypto.subtle;}
 };
@@ -98,7 +99,13 @@ $('delete-vault').onclick=()=>{
 };
 async function add(code){
  if(!unlocked||busy)return;
- try{if(!session.sealed)throw Error('Cierra primero el registro de grupos.');
+ try{
+ if(!session.sealed){
+  const g=C.admitRegistration(session.roster,C.decodeRegistration(code.trim()),session.sealed);
+  if(!confirm('¿Inscribir este grupo?\n'+C.schools[g.school]+'\n'+g.names.join(', ')))return false;
+  if(await save({...session,roster:[...session.roster,g]})&&unlocked){touch();status('Grupo inscrito: '+g.names.join(', ')+'.','success');$('scan-text').value='';return true;}
+  return false;
+ }
  const r=C.admit(session.roster,session.records,C.decode(code.trim()),session.closed);
  if(session.excluded.some(x=>x.code===r.code))throw Error('Grupo excluido por incidencia. Reincorpóralo antes de registrar su resultado.');
  if(await save({...session,records:[...session.records,r]})&&unlocked){touch();status('Resultado recibido: '+r.names.join(', ')+'.','success');if(pending(session)===0)stop();return true;}
@@ -125,8 +132,8 @@ $('roster').onclick=e=>{
   if(confirm('¿Excluir este grupo de la clasificación? Podrás reincorporarlo antes del cierre.'))void save({...session,excluded:[...session.excluded,{code,reason:reason.trim(),at:new Date().toISOString()}]});
  }else if(restore&&session.excluded.some(x=>x.code===restore)&&confirm('¿Reincorporar el grupo al registro de pendientes?'))void save({...session,excluded:session.excluded.filter(x=>x.code!==restore)});
 };
-$('seal-roster').onclick=()=>{if(unlocked&&!busy&&!session.sealed&&session.roster.length&&confirm('¿Cerrar el registro? No podrás añadir más grupos.'))save({...session,sealed:true});};
-$('close-ranking').onclick=()=>{if(unlocked&&!busy&&canClose(session)&&confirm('¿Cerrar definitivamente la clasificación? Se han recibido '+session.records.length+' resultados y hay '+session.excluded.length+' grupos excluidos. Guarda una copia cifrada antes de cerrar.')){stop();void save({...session,closed:true});}};
+$('seal-roster').onclick=async()=>{if(unlocked&&!busy&&!session.sealed&&session.roster.length&&confirm('¿Cerrar el registro? No podrás añadir más grupos.')){stop();$('scan-text').value='';if(await save({...session,sealed:true})&&unlocked)$('collection').scrollIntoView();}};
+$('close-ranking').onclick=()=>{if(unlocked&&!busy&&canClose(session)&&confirm('¿Cerrar definitivamente la clasificación? Se han recibido '+session.records.length+' resultados y hay '+session.excluded.length+' grupos excluidos. Guarda una copia cifrada antes de cerrar.')){stop();void save({...session,closed:true}).then(ok=>{if(ok&&unlocked)$('ranking-panel').scrollIntoView();});}};
 window.addEventListener('storage',e=>{if(e.key===key||e.key===null){if(unlocked)lock();else showLogin();loginStatus('Los datos cambiaron en otra pestaña. Vuelve a acceder.');}});
 function renderRoster(){
  const {roster,records,excluded,sealed,closed}=session;
@@ -148,8 +155,14 @@ function render(){
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');
- if(sealed&&!closed&&panel.nextElementSibling===collection)panel.before(collection);
- else if((!sealed||closed)&&collection.nextElementSibling===panel)panel.after(collection);
+ if(!sealed&&panel.nextElementSibling===collection)panel.before(collection);
+ else if(sealed&&collection.nextElementSibling===panel)panel.after(collection);
+ $('scan-heading').textContent=sealed?'Recogida de resultados':'Escanear inscripciones';
+ $('scan-help').textContent=sealed?'Escanea el QR final de cada grupo. Retira cada QR tras la confirmación.':'Escanea el QR de inscripción de cada grupo, comprueba los nombres y confirma. La cámara queda abierta para el siguiente grupo.';
+ $('scan-text-label').textContent=sealed?'Código de resultado':'Código de inscripción';
+ $('dash-registered').textContent=roster.length;$('dash-received').textContent=records.length;$('dash-pending').textContent=pending(session);
+ $('dash-state').textContent=closed?'Clasificación definitiva':sealed?'Registro cerrado · Recogida de resultados':'Registro abierto · Inscripción de grupos';
+ $('dashboard-ranking').disabled=!closed;
  $('collection-count').textContent=records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
  $('roster-form').hidden=sealed;
  $('seal-roster').disabled=sealed||!roster.length||loadFailed;
@@ -158,7 +171,7 @@ function render(){
  $('show-ranking').disabled=!closed;
  $('close-ranking').textContent=closed?'Clasificación definitiva cerrada':'Cerrar clasificación definitiva';
  $('completion-summary').textContent=(closed?'Clasificación definitiva. ':'Clasificación provisional. ')+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos.';
- $('scan').disabled=closed||!sealed||loadFailed;$('scan-file').disabled=closed||!sealed||loadFailed;$('add-code').disabled=closed||!sealed||loadFailed;
+ $('scan').disabled=closed||loadFailed;$('scan-file').disabled=closed||loadFailed;$('add-code').disabled=closed||loadFailed;
  const {groups,institutes}=C.ranks(records);let rank=0;
  $('groups').innerHTML=groups.map((g,i)=>{
   if(!i||g.score!==groups[i-1].score)rank=i+1;
@@ -214,7 +227,15 @@ $('show-ranking').onclick=()=>{
  $('presentation-content').innerHTML='<div class="presentation-hero"><p class="muted">Valentia Epigraphica · Clasificación definitiva</p><h2>'+winnerText+'</h2><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+session.records.length+' grupos clasificados</p></div><h3>Clasificación por grupos</h3><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos</h3>'+schoolView;
  $('teacher-private').hidden=true;$('ranking-presentation').hidden=false;document.body.classList.add('presenting');window.scrollTo(0,0);
 };
-$('exit-ranking').onclick=()=>{hidePresentation();$('presentation-content').replaceChildren();};
+$('dashboard-ranking').onclick=()=>$('show-ranking').click();
+for(const button of document.querySelectorAll('[data-jump]'))button.onclick=()=>{
+ if(!unlocked)return;
+ const section=button.dataset.jump;
+ if(section!=='registro'&&section!=='entregas')stop();
+ const target=section==='ranking'?'ranking-panel':section==='registro'&&session.sealed?'roster-panel':'collection';
+ $(target).scrollIntoView({block:'start'});$(target).setAttribute('tabindex','-1');$(target).focus({preventScroll:true});
+};
+$('exit-ranking').onclick=()=>{hidePresentation();$('presentation-content').replaceChildren();$('ranking-panel').scrollIntoView();};
 $('print-ranking').onclick=()=>{if(unlocked&&session.closed&&!$('ranking-presentation').hidden)window.print();};
 const accessDialog=$('access-qr-dialog'),accessButton=$('show-access-qr');
 accessButton.onclick=()=>{
