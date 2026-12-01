@@ -47,20 +47,36 @@ globalThis.VE_COMP=(()=>{
   let i=0,score=0;for(const x of list)for(const q of x.questions){const v=r.first[i++];if(!Number.isInteger(v)||v<0||v>=q.options.length)throw Error('Respuestas inválidas.');score+=Number(v===q.correct);}
   return {...g,bank:r.bank,first:r.first.slice(),score};
  }
+ // Compact ASCII envelope: QR density stays manageable even with six long,
+ // accented names. The old percent-encoded VE2 results remain readable.
+ function pack(value){
+  const bytes=new TextEncoder().encode(JSON.stringify(value));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ }
+ function unpack(value){
+  if(!/^[A-Za-z0-9_-]+$/.test(value))throw Error('Código inválido.');
+  const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+ }
  function encode(g,records){
   const first=activities.flatMap(x=>x.questions.map((q,i)=>records[x.id]?.first?.[i]));
   const r=validate({...g,bank:fingerprint,first});delete r.score;
-  return 'VE2:'+encodeURIComponent(JSON.stringify(r));
+  return 'VE3:'+pack(r);
  }
- function decode(code){if(typeof code!=='string'||code.length>5000||!code.startsWith('VE2:'))throw Error('No es un QR de Valentia Epigraphica.');return validate(JSON.parse(decodeURIComponent(code.slice(4))));}
+ function decode(code){
+  if(typeof code!=='string'||code.length>5000)throw Error('No es un QR de Valentia Epigraphica.');
+  if(code.startsWith('VE3:'))return validate(unpack(code.slice(4)));
+  if(code.startsWith('VE2:'))return validate(JSON.parse(decodeURIComponent(code.slice(4))));
+  throw Error('No es un QR de resultados de Valentia Epigraphica.');
+ }
  function encodeRegistration(g){
   const valid=group(g);
   if(!valid||!valid.qr)throw Error('Inscripción inválida.');
-  return 'VE-R1:'+encodeURIComponent(JSON.stringify(valid));
+  return 'VE-R1:'+pack(valid);
  }
  function decodeRegistration(value){
   if(typeof value!=='string'||value.length>5000||!value.startsWith('VE-R1:'))throw Error('No es un QR de inscripción. Escanea el QR que aparece antes del recorrido.');
-  const valid=group(JSON.parse(decodeURIComponent(value.slice(6))));
+  const valid=group(unpack(value.slice(6)));
   if(!valid||!valid.qr)throw Error('Inscripción inválida.');
   return valid;
  }

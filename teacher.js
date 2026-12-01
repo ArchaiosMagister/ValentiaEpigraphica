@@ -1,5 +1,5 @@
 'use strict';
-const C=VE_COMP,key='ve-teacher-vault-v1',$=id=>document.getElementById(id),status=(m,kind='')=>{for(const id of ['teacher-status','dashboard-status']){const el=$(id);el.textContent=m;el.dataset.kind=kind;}};
+const C=VE_COMP,key='ve-teacher-vault-v1',$=id=>document.getElementById(id),status=(m,kind='')=>{const el=$('teacher-status');el.textContent=m;el.dataset.kind=kind;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const empty=()=>({roster:[],records:[],excluded:[],sealed:false,closed:false});
 const pending=s=>s.roster.length-s.records.length-s.excluded.length;
@@ -81,8 +81,8 @@ async function save(next){
   const raw=await VE_VAULT.seal(next,vaultKey,salt);
   if(!unlocked||token!==epoch)return false;
   if(localStorage.getItem(key)!==storedRaw)throw Error('La sesión ha cambiado en otra pestaña. Bloquea y vuelve a entrar.');
-  localStorage.setItem(key,raw);storedRaw=raw;session=next;render();return true;
- }catch(e){status('No se pudo guardar: '+e.message);return false;}
+  localStorage.setItem(key,raw);storedRaw=raw;session=next;$('dashboard-status').textContent='';render();return true;
+ }catch(e){status('No se pudo guardar: '+e.message,'error');$('dashboard-status').textContent='No se ha guardado el último cambio. Revisa el aviso en el apartado de escaneo.';$('dashboard-status').dataset.kind='error';return false;}
  finally{done();}
 }
 $('lock-area').onclick=lock;
@@ -163,6 +163,9 @@ function render(){
  $('dash-registered').textContent=roster.length;$('dash-received').textContent=records.length;$('dash-pending').textContent=pending(session);
  $('dash-state').textContent=closed?'Clasificación definitiva':sealed?'Registro cerrado · Recogida de resultados':'Registro abierto · Inscripción de grupos';
  $('dashboard-ranking').disabled=!closed;
+ $('dashboard-close').hidden=closed;
+ $('dashboard-close').disabled=!canClose(session)||loadFailed;
+ document.querySelector('[data-jump="entregas"]').disabled=!sealed;
  $('collection-count').textContent=records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
  $('roster-form').hidden=sealed;
  $('seal-roster').disabled=sealed||!roster.length||loadFailed;
@@ -228,6 +231,7 @@ $('show-ranking').onclick=()=>{
  $('teacher-private').hidden=true;$('ranking-presentation').hidden=false;document.body.classList.add('presenting');window.scrollTo(0,0);
 };
 $('dashboard-ranking').onclick=()=>$('show-ranking').click();
+$('dashboard-close').onclick=()=>$('close-ranking').click();
 for(const button of document.querySelectorAll('[data-jump]'))button.onclick=()=>{
  if(!unlocked)return;
  const section=button.dataset.jump;

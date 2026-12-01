@@ -18,3 +18,11 @@ assert.notEqual(oldResult.bank,C.fingerprint);assert.equal(oldResult.score,31);
 assert.equal(C.ranks([oldResult]).groups[0].score,31);
 assert.throws(()=>C.admit([registered],[oldResult],qrResult));assert.throws(()=>C.ranks([oldResult,qrResult]));
 console.log('Inscripción QR, identidad de grupo y bancos históricos OK');
+
+assert.deepEqual(C.decode('VE2:'+encodeURIComponent(JSON.stringify(oldResult))),oldResult);
+const longGroup={...qrGroup,names:Array.from({length:6},(_,i)=>'漢'.repeat(39)+i)};
+const longRegistration=C.encodeRegistration(longGroup);
+assert.ok(longRegistration.length<1500);assert.deepEqual(C.decodeRegistration(longRegistration),longGroup);
+const longResult=C.encode(longGroup,records);assert.ok(longResult.length<1500);assert.equal(C.decode(longResult).score,31);
+assert.throws(()=>C.decodeRegistration('VE-R1:!!!'));assert.throws(()=>C.decode('VE3:!!!'));
+console.log('QR compacto UTF-8 y compatibilidad VE2 OK');
