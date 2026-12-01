@@ -5,7 +5,10 @@ const empty=()=>({roster:[],records:[],excluded:[],sealed:false,closed:false});
 const pending=s=>s.roster.length-s.records.length-s.excluded.length;
 const canClose=s=>s.sealed&&!s.closed&&s.records.length>0&&pending(s)===0;
 let session=empty(), storedRaw=null, vaultKey=null, salt=null, unlocked=false, busy=false, lockPending=false, epoch=0, idleTimer=null, lastActivity=0;
-let loadFailed=false;
+let loadFailed=false,pendingRegistration=null;
+function clearRegistration(){
+ pendingRegistration=null;$('registration-preview').textContent='';$('registration-confirmation').hidden=true;
+}
 const idleMs=5*60*1000;
 function checkSession(raw){
  if(!raw||!Array.isArray(raw.roster)||!Array.isArray(raw.records)||typeof raw.sealed!=='boolean'||typeof raw.closed!=='boolean')throw Error('Copia inválida.');
@@ -39,8 +42,8 @@ function lock(){
  if(!unlocked)return;
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
- stop();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
- for(const id of ['roster-status','teacher-status','completion-summary'])$(id).textContent='';
+ stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
+ for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
  loginStatus('Área bloqueada.');showLogin();
@@ -69,6 +72,7 @@ $('login-form').onsubmit=async e=>{
   if(prior===null&&!file)localStorage.removeItem('ve-teacher-results-v2');
   storedRaw=raw;session=next;vaultKey=opened.key;salt=opened.salt;unlocked=true;epoch++;
   $('restore-vault').value='';$('teacher-login').hidden=true;$('teacher-private').hidden=false;render();touch();
+  if(location.hash==='#ranking-panel')$('ranking-panel').scrollIntoView();
  }catch(e){loginStatus(e.message);}
  finally{done();$('unlock').disabled=loadFailed||!crypto.subtle;}
 };
@@ -80,8 +84,8 @@ async function save(next){
   const raw=await VE_VAULT.seal(next,vaultKey,salt);
   if(!unlocked||token!==epoch)return false;
   if(localStorage.getItem(key)!==storedRaw)throw Error('La sesión ha cambiado en otra pestaña. Bloquea y vuelve a entrar.');
-  localStorage.setItem(key,raw);storedRaw=raw;session=next;render();return true;
- }catch(e){status('No se pudo guardar: '+e.message);return false;}
+  localStorage.setItem(key,raw);storedRaw=raw;session=next;$('dashboard-status').textContent='';render();return true;
+ }catch(e){status('No se pudo guardar: '+e.message,'error');$('dashboard-status').textContent='No se ha guardado el último cambio. Revisa el aviso en el apartado de escaneo.';$('dashboard-status').dataset.kind='error';return false;}
  finally{done();}
 }
 $('lock-area').onclick=lock;
@@ -98,12 +102,28 @@ $('delete-vault').onclick=()=>{
 };
 async function add(code){
  if(!unlocked||busy)return;
- try{if(!session.sealed)throw Error('Cierra primero el registro de grupos.');
+ try{
+ if(!session.sealed){
+  const g=C.admitRegistration(session.roster,C.decodeRegistration(code.trim()),session.sealed);
+  if(pendingRegistration)return false;
+  pendingRegistration=g;$('registration-preview').textContent=C.schools[g.school]+' · '+g.names.join(', ');
+  $('registration-confirmation').hidden=false;status('Comprueba los integrantes y confirma el grupo.');
+  return true;
+ }
  const r=C.admit(session.roster,session.records,C.decode(code.trim()),session.closed);
  if(session.excluded.some(x=>x.code===r.code))throw Error('Grupo excluido por incidencia. Reincorpóralo antes de registrar su resultado.');
  if(await save({...session,records:[...session.records,r]})&&unlocked){touch();status('Resultado recibido: '+r.names.join(', ')+'.','success');if(pending(session)===0)stop();return true;}
  }catch(e){status('No se ha importado: '+e.message,'error');}return false;
 }
+$('accept-registration').onclick=async()=>{
+ if(!unlocked||busy||session.sealed||!pendingRegistration)return;
+ const g=pendingRegistration;
+ try{
+  C.admitRegistration(session.roster,g,session.sealed);
+  if(await save({...session,roster:[...session.roster,g]})&&unlocked){clearRegistration();touch();status('Grupo inscrito: '+g.names.join(', ')+'.','success');$('scan-text').value='';}
+ }catch(e){clearRegistration();status('No se ha importado: '+e.message,'error');}
+};
+$('cancel-registration').onclick=()=>{clearRegistration();status('Inscripción cancelada.');};
 $('roster-form').onsubmit=async e=>{
  e.preventDefault();if(!unlocked||busy||session.sealed||loadFailed)return;
  const school=$('roster-school').value,names=$('roster-names').value.split(/\r?\n/).filter(n=>n.trim());
@@ -125,8 +145,8 @@ $('roster').onclick=e=>{
   if(confirm('¿Excluir este grupo de la clasificación? Podrás reincorporarlo antes del cierre.'))void save({...session,excluded:[...session.excluded,{code,reason:reason.trim(),at:new Date().toISOString()}]});
  }else if(restore&&session.excluded.some(x=>x.code===restore)&&confirm('¿Reincorporar el grupo al registro de pendientes?'))void save({...session,excluded:session.excluded.filter(x=>x.code!==restore)});
 };
-$('seal-roster').onclick=()=>{if(unlocked&&!busy&&!session.sealed&&session.roster.length&&confirm('¿Cerrar el registro? No podrás añadir más grupos.'))save({...session,sealed:true});};
-$('close-ranking').onclick=()=>{if(unlocked&&!busy&&canClose(session)&&confirm('¿Cerrar definitivamente la clasificación? Se han recibido '+session.records.length+' resultados y hay '+session.excluded.length+' grupos excluidos. Guarda una copia cifrada antes de cerrar.')){stop();void save({...session,closed:true});}};
+$('seal-roster').onclick=async()=>{if(unlocked&&!busy&&!session.sealed&&session.roster.length&&confirm('¿Cerrar el registro? No podrás añadir más grupos.')){stop();clearRegistration();$('scan-text').value='';if(await save({...session,sealed:true})&&unlocked)$('collection').scrollIntoView();}};
+$('close-ranking').onclick=()=>{if(unlocked&&!busy&&canClose(session)&&confirm('¿Cerrar definitivamente la clasificación? Se han recibido '+session.records.length+' resultados y hay '+session.excluded.length+' grupos excluidos. Guarda una copia cifrada antes de cerrar.')){stop();void save({...session,closed:true}).then(ok=>{if(ok&&unlocked)$('ranking-panel').scrollIntoView();});}};
 window.addEventListener('storage',e=>{if(e.key===key||e.key===null){if(unlocked)lock();else showLogin();loginStatus('Los datos cambiaron en otra pestaña. Vuelve a acceder.');}});
 function renderRoster(){
  const {roster,records,excluded,sealed,closed}=session;
@@ -148,8 +168,17 @@ function render(){
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');
- if(sealed&&!closed&&panel.nextElementSibling===collection)panel.before(collection);
- else if((!sealed||closed)&&collection.nextElementSibling===panel)panel.after(collection);
+ if(!sealed&&panel.nextElementSibling===collection)panel.before(collection);
+ else if(sealed&&collection.nextElementSibling===panel)panel.after(collection);
+ $('scan-heading').textContent=sealed?'Recogida de resultados':'Escanear inscripciones';
+ $('scan-help').textContent=sealed?'Escanea el QR final de cada grupo. Retira cada QR tras la confirmación.':'Escanea el QR de inscripción de cada grupo, comprueba los nombres y confirma. La cámara queda abierta para el siguiente grupo.';
+ $('scan-text-label').textContent=sealed?'Código de resultado':'Código de inscripción';
+ $('dash-registered').textContent=roster.length;$('dash-received').textContent=records.length;$('dash-pending').textContent=pending(session);
+ $('dash-state').textContent=closed?'Clasificación definitiva':sealed?'Registro cerrado · Recogida de resultados':'Registro abierto · Inscripción de grupos';
+ $('dashboard-ranking').disabled=!closed;
+ $('dashboard-close').hidden=closed;
+ $('dashboard-close').disabled=!canClose(session)||loadFailed;
+ document.querySelector('[data-jump="entregas"]').disabled=!sealed;
  $('collection-count').textContent=records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
  $('roster-form').hidden=sealed;
  $('seal-roster').disabled=sealed||!roster.length||loadFailed;
@@ -158,7 +187,7 @@ function render(){
  $('show-ranking').disabled=!closed;
  $('close-ranking').textContent=closed?'Clasificación definitiva cerrada':'Cerrar clasificación definitiva';
  $('completion-summary').textContent=(closed?'Clasificación definitiva. ':'Clasificación provisional. ')+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos.';
- $('scan').disabled=closed||!sealed||loadFailed;$('scan-file').disabled=closed||!sealed||loadFailed;$('add-code').disabled=closed||!sealed||loadFailed;
+ $('scan').disabled=closed||loadFailed;$('scan-file').disabled=closed||loadFailed;$('add-code').disabled=closed||loadFailed;
  const {groups,institutes}=C.ranks(records);let rank=0;
  $('groups').innerHTML=groups.map((g,i)=>{
   if(!i||g.score!==groups[i-1].score)rank=i+1;
@@ -184,7 +213,7 @@ $('scan').onclick=async()=>{
   const tick=async()=>{
    if(token!==generation||!unlocked)return;
    try{
-    if(!busy&&video.readyState>=2&&video.videoWidth){
+    if(!busy&&!pendingRegistration&&video.readyState>=2&&video.videoWidth){
      const code=decodeImage(video,video.videoWidth,video.videoHeight);
      if(!code){if(++blankFrames>=4)lastCode='';}
      else{blankFrames=0;if(code!==lastCode){lastCode=code;await add(code);}}
@@ -195,7 +224,28 @@ $('scan').onclick=async()=>{
   void tick();
  }catch{if(token===generation){stop();status('No se pudo abrir la cámara. Importa una foto o el código de respaldo.','error');}}
 };
-$('scan-file').onchange=async e=>{const file=e.target.files[0];if(!file||!unlocked||busy)return;const token=epoch;stop();const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(!unlocked||token!==epoch)return;const code=decodeImage(img,img.naturalWidth,img.naturalHeight);if(code)await add(code);else status('No se encontró un QR legible.');}catch{status('No se pudo leer la imagen.');}finally{URL.revokeObjectURL(url);e.target.value='';}};
+$('scan-file').onchange=async e=>{
+ const file=e.target.files[0];if(!file||!unlocked||busy||pendingRegistration){e.target.value='';return;}
+ const token=epoch;stop();
+ try{
+  if(file.size>25000000)throw Error('Imagen demasiado grande.');
+  let code;
+  try{
+   const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
+   const img=new Image();img.src=url;await img.decode();
+   if(!unlocked||token!==epoch)return;
+   code=decodeImage(img,img.naturalWidth,img.naturalHeight);
+  }catch(firstError){
+   if(!unlocked||token!==epoch)return;
+   if(typeof createImageBitmap!=='function')throw firstError;
+   const bitmap=await createImageBitmap(file);
+   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height);}
+   finally{bitmap.close();}
+  }
+  if(code)await add(code);else status('No se encontró un QR legible.','error');
+ }catch(e){if(unlocked&&token===epoch)status('No se pudo leer la imagen. '+e.message,'error');}
+ finally{e.target.value='';}
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);
 function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=exportBackup;
@@ -214,7 +264,16 @@ $('show-ranking').onclick=()=>{
  $('presentation-content').innerHTML='<div class="presentation-hero"><p class="muted">Valentia Epigraphica · Clasificación definitiva</p><h2>'+winnerText+'</h2><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+session.records.length+' grupos clasificados</p></div><h3>Clasificación por grupos</h3><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos</h3>'+schoolView;
  $('teacher-private').hidden=true;$('ranking-presentation').hidden=false;document.body.classList.add('presenting');window.scrollTo(0,0);
 };
-$('exit-ranking').onclick=()=>{hidePresentation();$('presentation-content').replaceChildren();};
+$('dashboard-ranking').onclick=()=>$('show-ranking').click();
+$('dashboard-close').onclick=()=>$('close-ranking').click();
+for(const button of document.querySelectorAll('[data-jump]'))button.onclick=()=>{
+ if(!unlocked)return;
+ const section=button.dataset.jump;
+ if(section!=='registro'&&section!=='entregas')stop();
+ const target=section==='ranking'?'ranking-panel':section==='registro'&&session.sealed?'roster-panel':'collection';
+ $(target).scrollIntoView({block:'start'});$(target).setAttribute('tabindex','-1');$(target).focus({preventScroll:true});
+};
+$('exit-ranking').onclick=()=>{hidePresentation();$('presentation-content').replaceChildren();$('ranking-panel').scrollIntoView();};
 $('print-ranking').onclick=()=>{if(unlocked&&session.closed&&!$('ranking-presentation').hidden)window.print();};
 const accessDialog=$('access-qr-dialog'),accessButton=$('show-access-qr');
 accessButton.onclick=()=>{

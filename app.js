@@ -4,6 +4,7 @@ const activities = [...items, recap];
 const main = document.querySelector('#main');
 const key = 'valentia-epigraphica-v1';
 const competition = VE_COMP;
+const bankVersion = VE_DATA===globalThis.VE_LEGACY_DATA?'legacy':'current';
 const themes = ['light', 'dark', 'oled'];
 const defaultTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 let storageOK = true;
@@ -52,6 +53,7 @@ function normalizedState(raw) {
   const answers = normalizeAnswers(raw.answers);
   return {
     answers,
+    bank: bankVersion,
     group: competition.group(raw.group),
     theme: themes.includes(raw.theme) ? raw.theme : defaultTheme,
     started: raw.started === true || Object.keys(answers).length > 0,
@@ -71,7 +73,7 @@ function readState() {
 
 let state = readState() || normalizedState({});
 let { answers, theme, started } = state;
-let consulting=false;
+let consulting=false,registrationDraft=null;
 let tab = state.group && started ? 'route' : 'welcome';
 let selected = null, position = null, watch = null, gpsGeneration = 0;
 let gpsMessage = 'Activa la ubicación para ver la distancia aproximada.';
@@ -107,7 +109,7 @@ function adopt(next) {
     selected = null;
   } else if (tab === 'recap' && !recapUnlocked()) {
     tab = 'results';
-  } else if (!next.group && !consulting) {
+  } else if ((!next.group || !next.started) && !consulting) {
     tab = 'welcome'; selected = null;
   } else if (next.group && started && tab === 'welcome') {
     tab = 'route';
@@ -239,7 +241,13 @@ function inscriptionTypes(open = false) {
   </details>`;
 }
 
+function registrationCard(){
+ const g=state.group,code=competition.encodeRegistration(g),qr=qrcode(0,'M');
+ qr.addData(code);qr.make();
+ return '<div class="card registration-card"><h2>QR de inscripción</h2><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p><p>Enseñad este QR al profesor para que registre vuestro grupo. Esperad su confirmación antes de empezar.</p><div class="result-qr" id="registration-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p class="muted">Identificador: '+esc(g.code)+'</p><details><summary>Si la cámara no lee el QR</summary><textarea readonly id="registration-code" aria-label="Código de inscripción de respaldo">'+esc(code)+'</textarea><p class="muted">El profesor puede importar una foto del QR o este código completo.</p><button id="copy-registration" type="button" class="wide">Copiar código de inscripción</button><p id="copy-registration-status" role="status"></p></details><div class="stack"><button class="primary wide" id="confirm-registration" type="button">El profesor ha confirmado · Empezar recorrido</button><button class="wide" id="edit-registration" type="button">Corregir datos del grupo</button></div></div>';
+}
 function renderWelcome() {
+  if(state.group&&!started&&state.group.qr){main.innerHTML=registrationCard();return;}
   main.innerHTML = `<section class="card welcome">
     <div class="welcome-monument" aria-hidden="true">
       <div class="welcome-monument-inner">
@@ -254,20 +262,25 @@ function renderWelcome() {
       <div class="welcome-facts"><div><strong aria-hidden="true">VIII</strong><span>8 inscripciones</span></div><div><strong aria-hidden="true">IV</strong><span>4 localizaciones</span></div></div>
       <form id="group-form" class="group-form">
 <h3>Registro del grupo</h3><label for="group-school">Instituto</label><select id="group-school" required><option value="">Selecciona tu instituto</option>${Object.entries(competition.schools).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('')}</select>
-<label for="group-code">Código de inscripción del profesor</label><input id="group-code" required maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="V7K4MX9A"><label for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila. Se guardarán en este dispositivo y en el del profesor al entregar el resultado. Introduce exactamente los nombres registrados por el profesor. El código se comprobará al entregar el QR. Al enviar las respuestas de una inscripción quedarán guardadas. La corrección y la puntuación solo se mostrarán tras completar todas las actividades.</p>
+<label for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila. Se guardarán en este dispositivo y en el del profesor al escanear el QR. Introducidlos una sola vez. La corrección y la puntuación solo se mostrarán al finalizar.</p><label for="group-code" class="muted">Código del profesor (solo para registro manual alternativo)</label><input id="group-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dejadlo vacío para usar el QR">
 ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registro no cuenta para la clasificación. Al comenzar se sustituirá por una actividad nueva.</p>' : ''}
-<p id="group-error" role="alert"></p><button class="primary wide" type="submit">Empezar recorrido</button></form>
+<p id="group-error" role="alert"></p><button class="primary wide" type="submit">Generar QR de inscripción</button></form>
       <div class="consult-entry"><p class="muted">¿Solo quieres leer las inscripciones y consultar el mapa?</p><button id="consult-start" class="wide" type="button">Consultar sin registrarse</button></div>
       ${inscriptionTypes(true)}
     </div>
   </section>`;
+  if(registrationDraft){main.querySelector('#group-school').value=registrationDraft.school;main.querySelector('#group-names').value=registrationDraft.names.join('\n');registrationDraft=null;}
+  const codeInput=main.querySelector('#group-code'),submit=main.querySelector('#group-form button');
+  codeInput.addEventListener('input',()=>{submit.textContent=codeInput.value.trim()?'Empezar recorrido':'Generar QR de inscripción';});
   main.querySelector('#group-form').addEventListener('submit',event=>{
     event.preventDefault();
     const names=main.querySelector('#group-names').value.split(/\r?\n/).filter(n=>n.trim());
-    const g=competition.group({id:crypto.randomUUID(),names,school:main.querySelector('#group-school').value,code:main.querySelector('#group-code').value.trim().toUpperCase()});
-    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código de inscripción y los nombres (de dos a seis, máximo 40 caracteres).';return;}
-    main.querySelector('#group-form button').disabled=true;
-    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=true;});
+    const school=main.querySelector('#group-school').value,manual=codeInput.value.trim().toUpperCase();
+    if(!Object.hasOwn(competition.schools,school)){main.querySelector('#group-error').textContent='Selecciona tu instituto.';return;}
+    const g=competition.group({id:crypto.randomUUID(),names,school,code:manual||competition.makeCode(school),qr:!manual});
+    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (de dos a seis, máximo 40 caracteres).';return;}
+    submit.disabled=true;
+    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;});
   });
 }
 function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, registra tu grupo.</p><button id="consult-register" class="wide" type="button">Registrar grupo</button></div>';}
@@ -454,7 +467,7 @@ function renderResults(){main.innerHTML=`<h2>Resultados</h2>${finished()?competi
 function render(){syncDetail=null;document.querySelector("nav").hidden=tab==="welcome";document.querySelector('nav [data-tab=results]').hidden=consulting;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===(tab==='detail'?'list':tab==='recap'?'results':tab)?'page':'false'));({welcome:renderWelcome,route:renderRoute,list:renderList,detail:renderDetail,recap:renderRecap,results:renderResults}[tab])();if(consulting&&tab!=='welcome')main.insertAdjacentHTML('afterbegin',consultationBanner());if(!storageOK)document.querySelector('#storage-status').textContent='No se pudo acceder al progreso guardado en este dispositivo.'}
 async function go(t, id) {
   if (t === 'recap' && !recapUnlocked()) return;
-  if (!state.group && t !== 'welcome' && (!consulting||!['route','list','detail'].includes(t))) return;
+  if ((!state.group||!started) && t !== 'welcome' && (!consulting||!['route','list','detail'].includes(t))) return;
   if(t==='detail'&&!item(id))return;
   if (t !== 'route' && t !== 'detail' && watch !== null) stopGPS();
   tab = t;
@@ -529,10 +542,16 @@ function startGPS() {
   beginWatch(false);
 }
 document.addEventListener('click', event => {
-  if(event.target.closest('#copy-result')){const field=document.querySelector('#result-code'),message=document.querySelector('#copy-status');if(!field)return;field.focus();field.select();if(navigator.clipboard?.writeText){navigator.clipboard.writeText(field.value).then(()=>{message.textContent='Código copiado.';}).catch(()=>{message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';});}else message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';return;}
+  if(event.target.closest('#copy-result,#copy-registration')){const isRegistration=!!event.target.closest('#copy-registration');const field=document.querySelector(isRegistration?'#registration-code':'#result-code'),message=document.querySelector(isRegistration?'#copy-registration-status':'#copy-status');if(!field)return;field.focus();field.select();if(navigator.clipboard?.writeText){navigator.clipboard.writeText(field.value).then(()=>{message.textContent='Código copiado.';}).catch(()=>{message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';});}else message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';return;}
   const b = event.target.closest('button');
   if (!b) return;
-  if(b.id==='consult-start'&&!state.group){consulting=true;void go('route');}
+  if(b.id==='confirm-registration'&&state.group?.qr&&!started){b.disabled=true;void persist('start',next=>{if(next.group?.qr)next.started=true;});}
+  else if(b.id==='edit-registration'&&state.group?.qr&&!started){
+    if(!confirm('¿Corregir los datos? Si el profesor ya ha escaneado el QR, debe retirar esa inscripción antes de registrar la nueva.'))return;
+    b.disabled=true;registrationDraft=state.group;
+    void persist('start',next=>{if(next.group?.qr&&!next.started){next.group=null;next.answers={};next.started=false;}});
+  }
+  else if(b.id==='consult-start'&&!state.group){consulting=true;void go('route');}
   else if(b.id==='consult-register'&&consulting){consulting=false;void go('welcome');}
   else if (b.dataset.tab) void go(b.dataset.tab);
   else if (b.dataset.go) void go(b.dataset.go);
@@ -557,7 +576,7 @@ storageStatus();
 // The guide never navigates, saves or resets student progress.
 const guide=document.querySelector('#student-guide'),guideButton=document.querySelector('#how-it-works');
 guideButton.addEventListener('click',()=>{
- const stage=consulting?'consult':!state.group?'register':finished()?'delivery':count()===8?'recap':tab==='detail'?'questions':'route';
+ const stage=consulting?'consult':(!state.group||!started)?'register':finished()?'delivery':count()===8?'recap':tab==='detail'?'questions':'route';
  const messages={consult:'Ahora: consultad el mapa y las inscripciones. Para participar, volved al registro del grupo.',register:'Ahora: registrad vuestro grupo.',route:'Ahora: seguid el itinerario y completad las inscripciones pendientes.',questions:'Ahora: revisad vuestras respuestas y enviad la ficha cuando esté completa.',recap:'Ahora: completad la recapitulación final.',delivery:'Ahora: mostrad el QR al profesor y esperad su confirmación.'};
  document.querySelector('#guide-current').textContent=messages[stage];
  for(const step of guide.querySelectorAll('[data-stage]')){

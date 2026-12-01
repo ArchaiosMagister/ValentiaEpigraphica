@@ -46,6 +46,10 @@ jobs:
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/teacher-vault.cjs
+      - name: Inscripción mediante QR y acceso directo a ranking
+        env:
+          VE_BROWSER: ${{ matrix.engine }}
+        run: node tests/qr-registration.cjs
       - name: Casos límite de estabilidad
         env:
           VE_BROWSER: ${{ matrix.engine }}

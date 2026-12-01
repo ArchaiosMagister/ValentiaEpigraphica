@@ -487,3 +487,14 @@ body.presenting .access-qr-tools{display:none}
 #student-access-qr{width:min(100%,380px);margin:14px auto;background:#fff;line-height:0}#student-access-qr svg{display:block;width:100%;height:auto;aspect-ratio:1}
 .access-qr-url{overflow-wrap:anywhere;font-size:14px;margin-bottom:12px}
 @media print{#access-qr-dialog[open]{position:static;width:100%;max-height:none;border:0}body:has(#access-qr-dialog[open]) header,body:has(#access-qr-dialog[open]) main{display:none!important}}
+
+/* Direct access, registration QR and compact teacher dashboard */
+.teacher-entry,.teacher-public-links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--accent);font-weight:650;text-decoration:none;font-size:14px}.teacher-public-links{margin-bottom:10px}.teacher-shortcuts{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:8px 0;background:var(--bg)}.teacher-shortcuts button{font-weight:700;min-width:0;padding:8px 4px}.teacher-dashboard{border-top:3px solid var(--accent)}.teacher-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center;margin-bottom:12px}.teacher-counts strong{display:block;font:600 clamp(24px,6vw,36px)/1.2 var(--heading-font)}.teacher-counts small{font-size:clamp(11px,3vw,13px)}#dash-state{text-align:center;font-weight:650}#dashboard-status:empty{display:none}#dashboard-status{margin:8px 0 0;font-size:13px}#dashboard-status[data-kind=success]{color:var(--good)}#dashboard-status[data-kind=error]{color:var(--bad)}#collection,#roster-panel,#ranking-panel{scroll-margin-top:70px}.registration-card{text-align:center}.registration-card textarea{width:100%;overflow-wrap:anywhere;min-height:4rem}.registration-card details{text-align:left}.teacher-form h4{margin:6px 0 0}body.presenting .teacher-public-links{display:none}@media print{.teacher-public-links,.teacher-shortcuts{display:none!important}}
+
+#dashboard-close[hidden]{display:none!important}.registration-card .stack{margin-top:12px}.registration-card #copy-registration-status:empty{display:none}
+
+.registration-confirmation[hidden]{display:none!important}.registration-confirmation{border:2px solid var(--accent);margin:0;padding:12px}.registration-confirmation h4{margin:0 0 8px}
+
+/* Three student tools must wrap as whole controls, never shrink below their contents. */
+.student-tools .install-panel{flex:1 1 124px;min-width:0;max-width:100%}.student-tools .install-button{max-width:100%;white-space:normal}.student-tools>a,.student-tools>button{flex:0 0 auto;max-width:100%}.student-tools .install-panel p{overflow-wrap:anywhere}
+@media(max-width:480px){.student-tools .install-panel{flex:1 1 100%;}.student-tools .install-button{width:100%}}
