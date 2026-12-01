@@ -650,14 +650,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "Los dedicantes honran a Quinto Junio Crates y lo llaman amigo."
     },
     {
-      "text": "¿Qué elemento de la onomástica romana puede sugerir que dos libertos tuvieron un patrono común?",
+      "text": "¿Qué pista del texto sugiere que los dos dedicantes de Crates tuvieron un antiguo propietario común?",
       "options": [
-        "El mismo praenomen",
-        "El mismo nomen",
-        "El mismo cognomen"
+        "El mismo praenomen: Gayo",
+        "El mismo nomen: Riccius/Riccia",
+        "El mismo cognomen: Crates"
       ],
       "correct": 1,
-      "explanation": "Los libertos solían adoptar el *nomen* de su patrono. Compartirlo es un indicio, no una prueba concluyente."
+      "explanation": "Comparten el *nomen* *Riccius/Riccia*. Es un indicio de un posible patrono común, no una prueba concluyente."
     }
   ],
   "2": [
@@ -736,14 +736,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "El sintagma completo *Asclepio deo* está en dativo e identifica al destinatario de la dedicatoria: «al dios Asclepio»."
     },
     {
-      "text": "¿A qué declinación pertenece el sustantivo *deus, dei*?",
+      "text": "¿De qué era dios Asclepio?",
       "options": [
-        "Segunda declinación",
-        "Primera declinación",
-        "Tercera declinación"
+        "De la medicina",
+        "Del comercio",
+        "De la guerra"
       ],
       "correct": 0,
-      "explanation": "*Deus, dei* pertenece a la segunda declinación; *deo* es aquí dativo singular."
+      "explanation": "Asclepio era el dios de la medicina."
     },
     {
       "text": "¿Ante qué tipo de inscripción estamos?",
@@ -756,14 +756,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "Es una ofrenda al dios Asclepio. El destinatario aparece en *Asclepio deo*."
     },
     {
-      "text": "¿En qué caso, género y número concuerdan *sevir* y *augustalis*?",
+      "text": "Según la tradición mitológica, ¿quién fue el padre de Asclepio y quién lo educó?",
       "options": [
-        "Dativo singular masculino",
-        "Nominativo singular masculino",
-        "Nominativo plural masculino"
+        "Zeus y Prometeo",
+        "Apolo y Quirón",
+        "Hermes y Sileno"
       ],
       "correct": 1,
-      "explanation": "El adjetivo *augustalis* concuerda con *sevir* en nominativo singular masculino."
+      "explanation": "Asclepio era hijo de Apolo y fue educado por el centauro Quirón."
     }
   ],
   "5": [
@@ -778,14 +778,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "*Quinti* es un genitivo que depende de *filiæ*: hija de Quinto."
     },
     {
-      "text": "¿Qué relaciones familiares expresan los sustantivos *uxori* y *matri*, respectivamente?",
+      "text": "¿Quiénes dedican las dos inscripciones?",
       "options": [
-        "Esposa y madre",
-        "Madre e hija",
-        "Hermana y esposa"
+        "Su marido y su hija",
+        "Su padre y su hijo",
+        "Dos emperadores"
       ],
       "correct": 0,
-      "explanation": "*Uxor, uxoris* significa «esposa» y *mater, matris*, «madre». Las dos formas están en dativo singular."
+      "explanation": "Marco Antonio Avito era su marido y Antonia Lépida, su hija."
     },
     {
       "text": "¿Ante qué tipo de inscripción estamos?",
@@ -810,14 +810,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "*Libertus* explica la condición del dedicante y está en nominativo."
     },
     {
-      "text": "¿Qué relación social podía subsistir tras la manumisión de un esclavo?",
+      "text": "¿Qué relación tenía Anatellon con Antonia Lépida?",
       "options": [
-        "La relación entre dos magistrados",
-        "El vínculo de patronato entre patrono y liberto",
-        "La relación entre dos soldados"
+        "Era su padre",
+        "Era su liberto",
+        "Era su marido"
       ],
       "correct": 1,
-      "explanation": "El antiguo propietario pasaba a ser patrono del liberto; la manumisión no implicaba necesariamente la desaparición de todos sus vínculos."
+      "explanation": "*LIB(ERTVS)* identifica al dedicante como liberto de Antonia."
     },
     {
       "text": "¿Ante qué tipo de inscripción estamos?",
@@ -874,14 +874,14 @@ const VE_OLD_QUESTIONS = {
       "explanation": "El genitivo especifica la provincia a la que está vinculado el legado."
     },
     {
-      "text": "¿A qué ámbito correspondía el cargo de *legatus iuridicus*?",
+      "text": "¿Qué cargo desempeñaba Alio Máximo?",
       "options": [
-        "La administración de justicia",
-        "El culto imperial",
-        "La dirección de los espectáculos"
+        "Legado jurídico",
+        "Séviro augustal",
+        "Emperador"
       ],
       "correct": 0,
-      "explanation": "El legado jurídico desempeñaba funciones judiciales en la provincia."
+      "explanation": "El texto lo identifica como *legatus iuridicus*."
     },
     {
       "text": "¿Ante qué tipo de inscripción estamos?",
