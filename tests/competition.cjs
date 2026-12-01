@@ -14,7 +14,7 @@ const oldActivities=[...VE_LEGACY_DATA.items,VE_LEGACY_DATA.recap];
 const oldText=JSON.stringify(oldActivities.map(x=>[x.id,x.questions.map(q=>[q.text,q.options,q.correct])]));
 let oldHash=2166136261;for(const ch of oldText)oldHash=Math.imul(oldHash^ch.charCodeAt(0),16777619);
 const oldResult=C.validate({...a,bank:(oldHash>>>0).toString(36),first:oldActivities.flatMap(x=>x.questions.map(q=>q.correct))});
-assert.notEqual(oldResult.bank,C.fingerprint);assert.equal(oldResult.score,31);
+assert.equal(oldResult.bank,'17548qr');assert.equal(C.fingerprint,'n0533s');assert.notEqual(oldResult.bank,C.fingerprint);assert.equal(oldResult.score,31);
 assert.equal(C.ranks([oldResult]).groups[0].score,31);
 assert.throws(()=>C.admit([registered],[oldResult],qrResult));assert.throws(()=>C.ranks([oldResult,qrResult]));
 console.log('Inscripción QR, identidad de grupo y bancos históricos OK');
