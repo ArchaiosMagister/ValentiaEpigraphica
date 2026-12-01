@@ -229,10 +229,19 @@ $('scan-file').onchange=async e=>{
  const token=epoch;stop();
  try{
   if(file.size>25000000)throw Error('Imagen demasiado grande.');
-  const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
-  const img=new Image();img.src=url;await img.decode();
-  if(!unlocked||token!==epoch)return;
-  const code=decodeImage(img,img.naturalWidth,img.naturalHeight);
+  let code;
+  try{
+   const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
+   const img=new Image();img.src=url;await img.decode();
+   if(!unlocked||token!==epoch)return;
+   code=decodeImage(img,img.naturalWidth,img.naturalHeight);
+  }catch(firstError){
+   if(!unlocked||token!==epoch)return;
+   if(typeof createImageBitmap!=='function')throw firstError;
+   const bitmap=await createImageBitmap(file);
+   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height);}
+   finally{bitmap.close();}
+  }
   if(code)await add(code);else status('No se encontró un QR legible.','error');
  }catch(e){if(unlocked&&token===epoch)status('No se pudo leer la imagen. '+e.message,'error');}
  finally{e.target.value='';}

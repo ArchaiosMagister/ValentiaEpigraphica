@@ -140,7 +140,8 @@ require('../data.js');
     await enlarged.close();
     for (const width of [320, 390, 412, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow at ' + width);
+      const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,12).map(e=>[e.tagName,e.id,e.className?.baseVal||e.className,Math.round(e.getBoundingClientRect().right)])}));
+      assert.ok(layout.scroll<=layout.width,'horizontal overflow at '+width+': '+JSON.stringify(layout));
     }
     await page.locator('nav [data-tab=results]').click();
     assert.equal(await page.locator('.score').textContent(), '25/26');

@@ -494,3 +494,7 @@ body.presenting .access-qr-tools{display:none}
 #dashboard-close[hidden]{display:none!important}.registration-card .stack{margin-top:12px}.registration-card #copy-registration-status:empty{display:none}
 
 .registration-confirmation[hidden]{display:none!important}.registration-confirmation{border:2px solid var(--accent);margin:0;padding:12px}.registration-confirmation h4{margin:0 0 8px}
+
+/* Three student tools must wrap as whole controls, never shrink below their contents. */
+.student-tools .install-panel{flex:1 1 124px;min-width:0;max-width:100%}.student-tools .install-button{max-width:100%;white-space:normal}.student-tools>a,.student-tools>button{flex:0 0 auto;max-width:100%}.student-tools .install-panel p{overflow-wrap:anywhere}
+@media(max-width:480px){.student-tools .install-panel{flex:1 1 100%;}.student-tools .install-button{width:100%}}
