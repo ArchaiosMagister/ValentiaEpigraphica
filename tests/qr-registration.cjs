@@ -81,6 +81,19 @@ async function origin(){
   assert.match(await t.locator('#registration-preview').textContent(),/Individual.*Lucía/);
   await t.locator('#accept-registration').click();
   await t.locator('#dash-registered').filter({hasText:'2'}).waitFor();
+  // Four further individuals: the fifth must never appear in the honours list.
+  const extras=await t.evaluate(()=>['Nuria','Pablo','Rosa','QuintoOculto'].map((name,i)=>{
+   const g={id:crypto.randomUUID(),school:'om',names:[name],code:VE_COMP.makeCode('om'),qr:true};
+   let remaining=i+1;
+   const answers=Object.fromEntries([...VE_DATA.items,VE_DATA.recap].map(x=>[x.id,{first:x.questions.map(q=>remaining-->0?(q.correct+1)%q.options.length:q.correct)}]));
+   return {registration:VE_COMP.encodeRegistration(g),result:VE_COMP.encode(g,answers)};
+  }));
+  for(const [i,extra] of extras.entries()){
+   await t.locator('#scan-text').fill(extra.registration);await t.locator('#add-code').click();
+   await t.locator('#registration-confirmation').waitFor();
+   await t.locator('#accept-registration').click();
+   await t.locator('#dash-registered').filter({hasText:String(i+3)}).waitFor();
+  }
   await t.locator('#backup-status[data-state=pending]').waitFor();
   await t.locator('#dashboard-backup').click();await t.locator('#backup-status[data-state=current]').waitFor();
   await t.locator('#seal-roster').click();await t.getByText('Registro cerrado',{exact:true}).waitFor();await t.locator('#backup-status[data-state=pending]').waitFor();
@@ -103,12 +116,22 @@ async function origin(){
   const soloResult=await u.evaluate(()=>VE_COMP.encode(JSON.parse(localStorage.getItem('valentia-epigraphica-v1')).group,Object.fromEntries([...VE_DATA.items,VE_DATA.recap].map(x=>[x.id,{first:x.questions.map(q=>q.correct)}]))));
   await t.locator('#scan-text').fill(soloResult);await t.locator('#add-code').click();
   await t.locator('#dash-received').filter({hasText:'2'}).waitFor();
+  for(const [i,extra] of extras.entries()){
+   await t.locator('#scan-text').fill(extra.result);await t.locator('#add-code').click();
+   await t.locator('#dash-received').filter({hasText:String(i+3)}).waitFor();
+  }
+  assert.equal(await t.locator('#groups [data-mode=individual] .rank-card').count(),4);
+  assert.match(await t.locator('#groups [data-mode=individual] .accessit').textContent(),/Accésit.*Rosa/s);
+  assert.doesNotMatch(await t.locator('#groups').textContent(),/QuintoOculto/);
+  assert.match(await t.locator('#roster').textContent(),/QuintoOculto/);
   for(const mode of ['group','individual']){assert.equal(await t.locator('#groups [data-mode='+mode+'] .rank-card.medal-1').count(),1);assert.equal(await t.locator('#schools [data-mode='+mode+']').count(),1);}
   await t.getByRole('button',{name:'Ranking',exact:true}).click();
   await t.locator('#close-ranking').click();await t.getByText('Clasificación definitiva cerrada',{exact:true}).waitFor();
   await t.locator('#dashboard-ranking').click();await t.locator('#ranking-presentation').waitFor({state:'visible'});
   assert.match(await t.locator('#presentation-content').textContent(),/31\/31/);
-  for(const mode of ['group','individual'])assert.equal(await t.locator('#presentation-content [data-mode='+mode+'] .rank-card').count(),1);
+  assert.equal(await t.locator('#presentation-content [data-mode=group] .rank-card').count(),1);
+  assert.equal(await t.locator('#presentation-content [data-mode=individual] .rank-card').count(),4);
+  assert.doesNotMatch(await t.locator('#presentation-content').textContent(),/QuintoOculto/);
   assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
   await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
   console.log(engine+': inscripción QR, recarga, duplicados, entrega y ranking OK');
