@@ -106,7 +106,7 @@ async function add(code){
  if(!session.sealed){
   const g=C.admitRegistration(session.roster,C.decodeRegistration(code.trim()),session.sealed);
   if(pendingRegistration)return false;
-  pendingRegistration=g;$('registration-preview').textContent=C.schools[g.school]+' · '+g.names.join(', ');
+  pendingRegistration=g;$('registration-preview').textContent=(C.mode(g)==='individual'?'Individual':'Grupo')+' · '+C.schools[g.school]+' · '+g.names.join(', ');
   $('registration-confirmation').hidden=false;status('Comprueba los integrantes y confirma el grupo.');
   return true;
  }
@@ -129,7 +129,7 @@ $('roster-form').onsubmit=async e=>{
  const school=$('roster-school').value,names=$('roster-names').value.split(/\r?\n/).filter(n=>n.trim());
  let code;do{code=C.makeCode(school);}while(session.roster.some(g=>g.code===code));
  const g=C.group({school,names,code,id:crypto.randomUUID()});
- if(!g){$('roster-status').textContent='Escribe entre dos y seis nombres válidos.';return;}
+ if(!g){$('roster-status').textContent='Escribe un nombre para inscripción individual o de dos a seis para un grupo.';return;}
  if(session.roster.some(r=>r.school===school&&C.namesKey(r.names)===C.namesKey(g.names))){$('roster-status').textContent='Ese grupo ya está registrado.';return;}
  if(await save({...session,roster:[...session.roster,g]})&&unlocked){$('roster-names').value='';$('roster-status').textContent='Código generado: '+code;}
 };
@@ -159,7 +159,7 @@ function renderRoster(){
   if(query&&!normalize([g.code,...g.names,C.schools[g.school]].join(' ')).includes(query))return '';
   shown++;
   const action=!sealed?'<button data-remove-roster="'+esc(g.id)+'">Retirar grupo</button>':closed||received?'':incident?'<button data-reinstate="'+esc(g.code)+'">Reincorporar</button>':'<button data-exclude="'+esc(g.code)+'">Registrar incidencia</button>';
-  return '<div class="teacher-rank roster-entry"><div><strong>'+esc(g.code)+'</strong><small>'+g.names.map(esc).join(', ')+' · '+esc(C.schools[g.school])+'</small>'+(incident?'<small>Motivo: '+esc(incident.reason)+'</small>':'')+'</div><span class="roster-state" data-state="'+state+'">'+(received?'Recibido':incident?'Excluido':'Pendiente')+'</span>'+action+'</div>';
+  return '<div class="teacher-rank roster-entry"><div><strong>'+esc(g.code)+'</strong><small>'+g.names.map(esc).join(', ')+' · '+esc(C.schools[g.school])+' · '+(C.mode(g)==='individual'?'Individual':'Grupo')+'</small>'+(incident?'<small>Motivo: '+esc(incident.reason)+'</small>':'')+'</div><span class="roster-state" data-state="'+state+'">'+(received?'Recibido':incident?'Excluido':'Pendiente')+'</span>'+action+'</div>';
  }).join('')||'<p>'+ (roster.length?'No hay grupos que coincidan.':'No hay grupos registrados.')+'</p>';
  $('roster-count').textContent=shown+' de '+roster.length+' grupos · '+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
 }
@@ -188,14 +188,17 @@ function render(){
  $('close-ranking').textContent=closed?'Clasificación definitiva cerrada':'Cerrar clasificación definitiva';
  $('completion-summary').textContent=(closed?'Clasificación definitiva. ':'Clasificación provisional. ')+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos.';
  $('scan').disabled=closed||loadFailed;$('scan-file').disabled=closed||loadFailed;$('add-code').disabled=closed||loadFailed;
- const {groups,institutes}=C.ranks(records);let rank=0;
- $('groups').innerHTML=groups.map((g,i)=>{
+ const sections=C.modeRanks(records,roster);
+ function rankCards(groups){let rank=0;return groups.map((g,i)=>{
   if(!i||g.score!==groups[i-1].score)rank=i+1;
   const medal=rank<=3?' medal-'+rank:'';
   const trophy=rank<=3?'<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 3h16v3h5v4c0 5-3 8-8 9-1 2-2 3-3 4v3h6v3H8v-3h6v-3c-1-1-2-2-3-4-5-1-8-4-8-9V6h5zm0 6H6v1c0 3 1 4 4 6L8 9zm16 0-2 7c3-2 4-3 4-6V9z"/></svg>':'';
   return '<article class="rank-card'+medal+'" data-rank="'+rank+'"><div class="rank-place" aria-label="Puesto '+rank+'">'+trophy+'<span>'+rank+'º</span></div><div class="rank-main"><strong>'+g.names.map(esc).join(', ')+'</strong><small>'+esc(C.schools[g.school])+'</small><div class="rank-meter" aria-hidden="true"><span style="width:'+100*g.score/C.total+'%"></span></div></div><div class="rank-score"><strong>'+g.score+'/'+C.total+'</strong><small>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(100*g.score/C.total)+' %</small></div></article>';
- }).join('')||'<p>Todavía no se han recibido resultados.</p>';
- rank=0;$('schools').innerHTML=institutes.map((s,i)=>{if(s.count&&(!i||s.sum*institutes[i-1].count!==institutes[i-1].sum*s.count))rank=i+1;return '<div class="teacher-rank"><div><strong>'+(s.count?rank+'. ':'')+esc(s.name)+'</strong><small>'+s.count+' grupos recibidos de '+roster.filter(g=>g.school===s.id).length+' · '+s.pupils+' alumnos</small></div><strong>'+(s.count?new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(s.sum/s.count/C.total*100)+' %':'Sin resultados')+'</strong></div>';}).join('');
+ }).join('')||'<p>Todavía no se han recibido resultados.</p>';}
+ function schoolCards(institutes,roster){let rank=0;return institutes.map((s,i)=>{if(s.count&&(!i||s.sum*institutes[i-1].count!==institutes[i-1].sum*s.count))rank=i+1;return '<div class="teacher-rank"><div><strong>'+(s.count?rank+'. ':'')+esc(s.name)+'</strong><small>'+s.count+' participaciones recibidas de '+roster.filter(g=>g.school===s.id).length+' · '+s.pupils+' alumnos</small></div><strong>'+(s.count?new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(s.sum/s.count/C.total*100)+' %':'Sin resultados')+'</strong></div>';}).join('');}
+ const label=m=>m==='individual'?'Individual':'En grupo';
+ $('groups').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+rankCards(s.groups)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
+ $('schools').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+schoolCards(s.institutes,s.roster)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
 }
 $('add-code').onclick=()=>add($('scan-text').value);
 const video=$('scan-video'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let stream=null,generation=0,scanning=false;
@@ -256,12 +259,16 @@ function hidePresentation(){
 $('show-ranking').onclick=()=>{
  if(!unlocked||busy||!session.closed)return;
  stop();
- const {institutes}=C.ranks(session.records),eligible=institutes.filter(x=>x.count),best=eligible[0];
- const winners=best?eligible.filter(x=>x.sum*best.count===best.sum*x.count):[];
- const winnerText=winners.length===2?'Empate entre institutos':winners.length===1&&eligible.length===2?'Instituto ganador':'Único instituto con resultados';
- const groupView=$('groups').innerHTML;
- const schoolView=eligible.map(x=>'<div class="presentation-school"><strong>'+esc(x.name)+'</strong><span>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(x.sum/x.count/C.total*100)+' %</span></div>').join('');
- $('presentation-content').innerHTML='<div class="presentation-hero"><p class="muted">Valentia Epigraphica · Clasificación definitiva</p><h2>'+winnerText+'</h2><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+session.records.length+' grupos clasificados</p></div><h3>Clasificación por grupos</h3><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos</h3>'+schoolView;
+ const sections=C.modeRanks(session.records,session.roster).filter(s=>s.groups.length);
+ const content=sections.map(s=>{
+  const label=s.mode==='individual'?'Individual':'En grupo',eligible=s.institutes.filter(x=>x.count),best=eligible[0];
+  const winners=best?eligible.filter(x=>x.sum*best.count===best.sum*x.count):[];
+  const winnerText=winners.length===2?'Empate entre institutos':eligible.length===2?'Instituto ganador':'Único instituto con resultados';
+  const groupView=$('groups').querySelector('[data-mode="'+s.mode+'"]').innerHTML;
+  const schoolView=eligible.map(x=>'<div class="presentation-school"><strong>'+esc(x.name)+'</strong><span>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(x.sum/x.count/C.total*100)+' %</span></div>').join('');
+  return '<section data-mode="'+s.mode+'"><div class="presentation-hero"><h2>'+label+'</h2><p class="muted">'+winnerText+'</p><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+s.groups.length+' participaciones clasificadas</p></div><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos · '+label+'</h3>'+schoolView+'</section>';
+ }).join('');
+ $('presentation-content').innerHTML='<h2>Valentia Epigraphica · Clasificación definitiva</h2>'+content;
  $('teacher-private').hidden=true;$('ranking-presentation').hidden=false;document.body.classList.add('presenting');window.scrollTo(0,0);
 };
 $('dashboard-ranking').onclick=()=>$('show-ranking').click();

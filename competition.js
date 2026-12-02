@@ -34,7 +34,7 @@ globalThis.VE_COMP=(()=>{
   return order;
  }
  function group(g){
-  if(!g||!codeFor(g.school,g.code)||typeof g.id!=='string'||!/^[a-f0-9-]{36}$/.test(g.id)||!Array.isArray(g.names)||g.names.length<2||g.names.length>6)return null;
+  if(!g||!codeFor(g.school,g.code)||typeof g.id!=='string'||!/^[a-f0-9-]{36}$/.test(g.id)||!Array.isArray(g.names)||g.names.length<1||g.names.length>6)return null;
   if(g.names.some(n=>typeof n!=='string'))return null;
   const names=g.names.map(n=>n.trim().replace(/\s+/g,' ').normalize('NFC'));
   if(names.some(n=>!n||n.length>40||/[\u0000-\u001f\u007f]/.test(n)))return null;
@@ -103,5 +103,10 @@ globalThis.VE_COMP=(()=>{
   const institutes=Object.entries(schools).map(([id,name])=>{const list=groups.filter(g=>g.school===id);return {id,name,count:list.length,pupils:list.reduce((n,g)=>n+g.names.length,0),sum:list.reduce((n,g)=>n+g.score,0)};}).sort((a,b)=>!a.count&&!b.count?0:!a.count?1:!b.count?-1:b.sum*a.count-a.sum*b.count);
   return {groups,institutes};
  }
- return {schools,total,group,validate,encode,decode,ranks,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
+ const mode=g=>g.names.length===1?'individual':'group';
+ function modeRanks(records,roster=records){
+  if(new Set(records.map(x=>x.bank)).size>1)throw Error('La clasificación contiene cuestionarios distintos.');
+  return ['group','individual'].filter(m=>roster.some(g=>mode(g)===m)||records.some(g=>mode(g)===m)).map(m=>({mode:m,roster:roster.filter(g=>mode(g)===m),...ranks(records.filter(g=>mode(g)===m))}));
+ }
+ return {schools,total,group,validate,encode,decode,ranks,mode,modeRanks,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
 })();

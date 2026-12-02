@@ -507,3 +507,5 @@ body.presenting .access-qr-tools{display:none}
 #teacher-main .storage-protection{padding:0;margin:0 0 14px}
 body.presenting .storage-protection{display:none}
 @media print{.storage-protection{display:none!important}}
+
+#groups section[data-mode],#schools section[data-mode]{display:grid;gap:8px;min-width:0}#groups section[data-mode]+section,#schools section[data-mode]+section{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}#groups section h4,#schools section h4{margin:0;color:var(--accent)}

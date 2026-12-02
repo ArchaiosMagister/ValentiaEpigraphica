@@ -244,7 +244,7 @@ function inscriptionTypes(open = false) {
 function registrationCard(){
  const g=state.group,code=competition.encodeRegistration(g),qr=qrcode(0,'M');
  qr.addData(code);qr.make();
- return '<div class="card registration-card"><h2>QR de inscripción</h2><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p><p>Enseñad este QR al profesor para que registre vuestro grupo. Esperad su confirmación antes de empezar.</p><div class="result-qr" id="registration-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p class="muted">Identificador: '+esc(g.code)+'</p><details><summary>Si la cámara no lee el QR</summary><textarea readonly id="registration-code" aria-label="Código de inscripción de respaldo">'+esc(code)+'</textarea><p class="muted">El profesor puede importar una foto del QR o este código completo.</p><button id="copy-registration" type="button" class="wide">Copiar código de inscripción</button><p id="copy-registration-status" role="status"></p></details><div class="stack"><button class="primary wide" id="confirm-registration" type="button">El profesor ha confirmado · Empezar recorrido</button><button class="wide" id="edit-registration" type="button">Corregir datos del grupo</button></div></div>';
+ return '<div class="card registration-card"><h2>QR de inscripción</h2><p class="muted">'+(competition.mode(g)==='individual'?'Modalidad individual':'Modalidad en grupo')+'</p><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p><p>Muestra este QR al profesor para confirmar la inscripción. Espera su confirmación antes de empezar.</p><div class="result-qr" id="registration-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p class="muted">Identificador: '+esc(g.code)+'</p><details><summary>Si la cámara no lee el QR</summary><textarea readonly id="registration-code" aria-label="Código de inscripción de respaldo">'+esc(code)+'</textarea><p class="muted">El profesor puede importar una foto del QR o este código completo.</p><button id="copy-registration" type="button" class="wide">Copiar código de inscripción</button><p id="copy-registration-status" role="status"></p></details><div class="stack"><button class="primary wide" id="confirm-registration" type="button">El profesor ha confirmado · Empezar recorrido</button><button class="wide" id="edit-registration" type="button">Corregir datos de inscripción</button></div></div>';
 }
 function renderWelcome() {
   if(state.group&&!started&&state.group.qr){main.innerHTML=registrationCard();return;}
@@ -261,15 +261,18 @@ function renderWelcome() {
       <p>Recorre el centro de Valencia, lee cada inscripción en su lugar y responde tres o cuatro preguntas breves. Al terminar las ocho fichas, podrás realizar una recapitulación final.</p>
       <div class="welcome-facts"><div><strong aria-hidden="true">VIII</strong><span>8 inscripciones</span></div><div><strong aria-hidden="true">IV</strong><span>4 localizaciones</span></div></div>
       <form id="group-form" class="group-form">
-<h3>Registro del grupo</h3><label for="group-school">Instituto</label><select id="group-school" required><option value="">Selecciona tu instituto</option>${Object.entries(competition.schools).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('')}</select>
-<label for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila. Se guardarán en este dispositivo y en el del profesor al escanear el QR. Introducidlos una sola vez. La corrección y la puntuación solo se mostrarán al finalizar.</p><label for="group-code" class="muted">Código del profesor (solo para registro manual alternativo)</label><input id="group-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dejadlo vacío para usar el QR">
+<h3>Inscripción</h3><label for="participation-mode">Modalidad de participación</label><select id="participation-mode"><option value="group">En grupo (2–6 alumnos)</option><option value="individual">Individual (1 alumno)</option></select><label for="group-school">Instituto</label><select id="group-school" required><option value="">Selecciona tu instituto</option>${Object.entries(competition.schools).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('')}</select>
+<label id="names-label" for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila (añade una inicial si hay coincidencias). Se guardarán en este dispositivo y en el del profesor al escanear el QR. Introduce los datos una sola vez. La corrección y la puntuación solo se mostrarán al finalizar.</p><label for="group-code" class="muted">Código del profesor (solo para registro manual alternativo)</label><input id="group-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dejadlo vacío para usar el QR">
 ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registro no cuenta para la clasificación. Al comenzar se sustituirá por una actividad nueva.</p>' : ''}
 <p id="group-error" role="alert"></p><button class="primary wide" type="submit">Generar QR de inscripción</button></form>
       <div class="consult-entry"><p class="muted">¿Solo quieres leer las inscripciones y consultar el mapa?</p><button id="consult-start" class="wide" type="button">Consultar sin registrarse</button></div>
       ${inscriptionTypes(true)}
     </div>
   </section>`;
-  if(registrationDraft){main.querySelector('#group-school').value=registrationDraft.school;main.querySelector('#group-names').value=registrationDraft.names.join('\n');registrationDraft=null;}
+  const modeInput=main.querySelector('#participation-mode'),namesInput=main.querySelector('#group-names');
+  if(registrationDraft){main.querySelector('#group-school').value=registrationDraft.school;namesInput.value=registrationDraft.names.join('\n');modeInput.value=competition.mode(registrationDraft);registrationDraft=null;}
+  function modeLabel(){const individual=modeInput.value==='individual';main.querySelector('#names-label').textContent=individual?'Tu nombre':'Nombres de los miembros (uno por línea, de 2 a 6)';namesInput.rows=individual?1:4;namesInput.placeholder=individual?'Manuel':'Manuel\nAndrea\nJuan';main.querySelector('#group-error').textContent='';}
+  modeInput.addEventListener('change',modeLabel);modeLabel();
   const codeInput=main.querySelector('#group-code'),submit=main.querySelector('#group-form button');
   codeInput.addEventListener('input',()=>{submit.textContent=codeInput.value.trim()?'Empezar recorrido':'Generar QR de inscripción';});
   main.querySelector('#group-form').addEventListener('submit',event=>{
@@ -277,13 +280,14 @@ ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registr
     const names=main.querySelector('#group-names').value.split(/\r?\n/).filter(n=>n.trim());
     const school=main.querySelector('#group-school').value,manual=codeInput.value.trim().toUpperCase();
     if(!Object.hasOwn(competition.schools,school)){main.querySelector('#group-error').textContent='Selecciona tu instituto.';return;}
+    if(modeInput.value==='individual'?names.length!==1:names.length<2||names.length>6){main.querySelector('#group-error').textContent=modeInput.value==='individual'?'Escribe un solo nombre.':'Escribe de dos a seis nombres, uno por línea.';return;}
     const g=competition.group({id:crypto.randomUUID(),names,school,code:manual||competition.makeCode(school),qr:!manual});
-    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (de dos a seis, máximo 40 caracteres).';return;}
+    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (máximo 40 caracteres por nombre).';return;}
     submit.disabled=true;
     void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;});
   });
 }
-function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, registra tu grupo.</p><button id="consult-register" class="wide" type="button">Registrar grupo</button></div>';}
+function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, inscríbete.</p><button id="consult-register" class="wide" type="button">Registrarse</button></div>';}
 function renderRoute() {
   const next = items.find(x => !complete(x));
   main.innerHTML = `<h2>Itinerario</h2>
@@ -456,7 +460,7 @@ function recapCard() {
 }
 function competitionCard(){
  const g=state.group;if(!g)return '';
- const header='<div class="card"><h3>Resultado del grupo</h3><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p>';
+ const header='<div class="card"><h3>Resultado '+(competition.mode(g)==='individual'?'individual':'del grupo')+'</h3><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p>';
  if(!activities.every(complete))return header+'<p>Completa las ocho inscripciones y la recapitulación para obtener el QR.</p></div>';
  try{
   const code=competition.encode(g,answers),result=competition.decode(code),qr=qrcode(0,'M');qr.addData(code);qr.make();

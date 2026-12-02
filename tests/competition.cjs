@@ -26,3 +26,16 @@ assert.ok(longRegistration.length<1500);assert.deepEqual(C.decodeRegistration(lo
 const longResult=C.encode(longGroup,records);assert.ok(longResult.length<1500);assert.equal(C.decode(longResult).score,31);
 assert.throws(()=>C.decodeRegistration('VE-R1:!!!'));assert.throws(()=>C.decode('VE3:!!!'));
 console.log('QR compacto UTF-8 y compatibilidad VE2 OK');
+
+const solo={...g,id:'00000000-0000-4000-8000-000000000009',code:'V-ABCDEF123456',names:['Lucía'],qr:true};
+assert.deepEqual(C.decodeRegistration(C.encodeRegistration(solo)),solo);
+const soloResult=C.decode(C.encode(solo,records));
+assert.equal(C.admit([solo],[],soloResult),soloResult);
+assert.equal(C.mode(soloResult),'individual');
+assert.throws(()=>C.admit([solo],[],{...soloResult,names:['Lucía','Ana']}));
+assert.equal(C.group({...solo,names:[]}),null);
+const categories=C.modeRanks([a,soloResult],[g,solo]);
+assert.deepEqual(categories.map(s=>s.mode),['group','individual']);
+assert.deepEqual(categories.map(s=>s.groups.length),[1,1]);
+assert.deepEqual(categories.map(s=>s.institutes.find(i=>i.id==='veles').count),[1,1]);
+console.log('Modalidades individual y grupo, QR compatibles y clasificaciones separadas OK');

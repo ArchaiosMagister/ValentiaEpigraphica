@@ -28,8 +28,8 @@ async function origin(){
  let browser;
  try{
   browser=await ({chromium,webkit})[engine].launch();
-  const student=await browser.newContext(),teacher=await browser.newContext(),s=await student.newPage(),t=await teacher.newPage();
-  await s.goto(base);await t.goto(base+'teacher.html');
+  const student=await browser.newContext(),teacher=await browser.newContext(),individual=await browser.newContext(),s=await student.newPage(),t=await teacher.newPage(),u=await individual.newPage();
+  await s.goto(base);await t.goto(base+'teacher.html');await u.goto(base);await u.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await s.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await t.waitForFunction(()=>!!navigator.serviceWorker.controller);
   // Stop a dedicated real origin instead of emulating offline in WebKit.
@@ -66,6 +66,21 @@ async function origin(){
   await t.locator('#scan-text').fill(code);await t.locator('#add-code').click();
   await t.locator('#teacher-status').filter({hasText:/ya está registrado/}).waitFor();
   assert.equal(await t.locator('#roster .roster-entry').count(),1);
+  await u.locator('#participation-mode').selectOption('individual');
+  await u.locator('#group-school').selectOption('om');
+  await u.locator('#group-names').fill('Lucía\nAna');
+  await u.getByRole('button',{name:'Generar QR de inscripción'}).click();
+  await u.locator('#group-error').filter({hasText:'Escribe un solo nombre.'}).waitFor();
+  await u.locator('#group-names').fill('Lucía');
+  await u.getByRole('button',{name:'Generar QR de inscripción'}).click();
+  await u.locator('#registration-qr svg').waitFor();
+  await u.reload();await u.locator('#registration-qr svg').waitFor();
+  const soloCode=await u.locator('#registration-code').inputValue();
+  await t.locator('#scan-text').fill(soloCode);await t.locator('#add-code').click();
+  await t.locator('#registration-confirmation').waitFor();
+  assert.match(await t.locator('#registration-preview').textContent(),/Individual.*Lucía/);
+  await t.locator('#accept-registration').click();
+  await t.locator('#dash-registered').filter({hasText:'2'}).waitFor();
   await t.locator('#seal-roster').click();await t.getByText('Registro cerrado',{exact:true}).waitFor();
   await s.locator('#confirm-registration').click();await s.getByRole('heading',{name:'Itinerario'}).waitFor();
   const result=await s.evaluate(()=>{
@@ -75,10 +90,16 @@ async function origin(){
   await t.locator('#scan-text').fill(result);await t.locator('#add-code').click();
   await t.locator('#teacher-status').filter({hasText:/Resultado recibido/}).waitFor();
   assert.equal(await t.locator('#dash-received').textContent(),'1');
+  await u.locator('#confirm-registration').click();await u.getByRole('heading',{name:'Itinerario'}).waitFor();
+  const soloResult=await u.evaluate(()=>VE_COMP.encode(JSON.parse(localStorage.getItem('valentia-epigraphica-v1')).group,Object.fromEntries([...VE_DATA.items,VE_DATA.recap].map(x=>[x.id,{first:x.questions.map(q=>q.correct)}]))));
+  await t.locator('#scan-text').fill(soloResult);await t.locator('#add-code').click();
+  await t.locator('#dash-received').filter({hasText:'2'}).waitFor();
+  for(const mode of ['group','individual']){assert.equal(await t.locator('#groups [data-mode='+mode+'] .rank-card.medal-1').count(),1);assert.equal(await t.locator('#schools [data-mode='+mode+']').count(),1);}
   await t.getByRole('button',{name:'Ranking',exact:true}).click();
   await t.locator('#close-ranking').click();await t.getByText('Clasificación definitiva cerrada',{exact:true}).waitFor();
   await t.locator('#dashboard-ranking').click();await t.locator('#ranking-presentation').waitFor({state:'visible'});
   assert.match(await t.locator('#presentation-content').textContent(),/31\/31/);
+  for(const mode of ['group','individual'])assert.equal(await t.locator('#presentation-content [data-mode='+mode+'] .rank-card').count(),1);
   assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
   await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
   console.log(engine+': inscripción QR, recarga, duplicados, entrega y ranking OK');
