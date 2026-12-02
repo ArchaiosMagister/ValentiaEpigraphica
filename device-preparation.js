@@ -26,13 +26,15 @@
   button.disabled=false;
  });
  if(camera)camera.addEventListener('click',async()=>{
-  const status=document.querySelector('#camera-check-status');camera.disabled=true;let stream;
+  const status=document.querySelector('#camera-check-status');camera.disabled=true;let stream;const scan=document.querySelector('#scan');
+  if(scan?.textContent==='Detener escaneo'){status.textContent='Detén antes el escaneo de QR.';camera.disabled=false;return;}
+  camera.dataset.testing='true';
   try{
    if(document.querySelector('#scan-video')&&!document.querySelector('#scan-video').hidden)throw Error('Detén antes el escaneo de QR.');
    if(!navigator.mediaDevices?.getUserMedia)throw Error('Cámara no disponible.');
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    status.textContent='Permiso de cámara concedido. La cámara se ha cerrado tras la prueba.';
   }catch(e){status.textContent='No se pudo probar la cámara. '+(e.message||'Revisa los permisos.');}
-  finally{stream?.getTracks().forEach(t=>t.stop());camera.disabled=false;}
+  finally{stream?.getTracks().forEach(t=>t.stop());delete camera.dataset.testing;camera.disabled=false;}
  });
 })();

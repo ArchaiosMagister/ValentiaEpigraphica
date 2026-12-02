@@ -132,12 +132,18 @@ require('../data.js');
         assert.ok(await figure.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth)));
       }
     }
-    const popupEvent = page.waitForEvent('popup');
+    // Current photo viewer must work offline without opening a new tab.
     await page.locator('.photo > a').first().click();
-    const enlarged = await popupEvent;
-    await enlarged.waitForLoadState();
-    assert.ok(await enlarged.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth)));
-    await enlarged.close();
+    await page.locator('#photo-viewer').waitFor({state:'visible'});
+    assert.ok(await page.locator('#photo-full').evaluate(img => img.decode().then(() => img.naturalWidth)));
+    assert.equal(await page.locator('#photo-minus').isDisabled(),true);
+    for(let i=0;i<6;i++)await page.locator('#photo-plus').click();
+    assert.equal(await page.locator('#photo-scale').textContent(),'400 %');
+    assert.equal(await page.locator('#photo-plus').isDisabled(),true);
+    await page.locator('#photo-minus').click();
+    assert.equal(await page.locator('#photo-scale').textContent(),'350 %');
+    await page.locator('#close-photo').click();
+    assert.equal(await page.locator('#photo-viewer').isVisible(),false);
     for (const width of [320, 390, 412, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,12).map(e=>[e.tagName,e.id,e.className?.baseVal||e.className,Math.round(e.getBoundingClientRect().right)])}));

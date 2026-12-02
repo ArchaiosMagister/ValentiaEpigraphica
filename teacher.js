@@ -232,6 +232,7 @@ function stop(){generation++;scanning=false;stream?.getTracks().forEach(t=>t.sto
 function decodeImage(img,w,h){const scale=Math.min(1,1200/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height);return jsQR(data.data,data.width,data.height)?.data;}
 $('scan').onclick=async()=>{
  if(!unlocked||busy||session.closed)return;
+ if($('check-camera').dataset.testing==='true'){status('Espera a que termine la prueba de cámara antes de escanear.');return;}
  if(scanning){stop();return;}
  scanning=true;const token=++generation;$('scan').textContent='Detener escaneo';status('Cámara activa. Acerca el QR del siguiente grupo.');
  try{

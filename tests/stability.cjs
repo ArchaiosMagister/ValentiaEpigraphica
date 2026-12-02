@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const key = 'valentia-epigraphica-v1';
 const engine = process.env.VE_BROWSER || 'chromium';
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
-let release = '1.0-rc32-recuperacion-y-podio';
+let release = '1.0-rc33-auditoria';
 let failPhoto = false;
 const server = http.createServer(async (req, res) => {
   try {
@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     let data = await fs.readFile(file);
-    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc32-recuperacion-y-podio';", "const release = '" + release + "';");
+    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc33-auditoria';", "const release = '" + release + "';");
     res.writeHead(200, {'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':'no-store'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
@@ -126,14 +126,14 @@ async function read(page) { return page.evaluate(key => JSON.parse(localStorage.
     await a.evaluate(() => window.dispatchEvent(new Event('online')));
     await ready(a);
     // Update with a waiting worker, retaining the progress across activation.
-    release = '1.0-rc32-recuperacion-y-podio-fixture-update';
+    release = '1.0-rc33-auditoria-fixture-update';
     await a.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await wait(a, async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
     await b.close(); await a.close();
     const next = await context.newPage();
     await next.goto(base); await ready(next);
     await wait(next, async () => (await caches.keys()).some(k => k.endsWith('fixture-update')) &&
-      !(await caches.keys()).some(k => k.endsWith('1.0-rc32-recuperacion-y-podio')));
+      !(await caches.keys()).some(k => k.endsWith('1.0-rc33-auditoria')));
     await next.locator('nav [data-tab=results]').click();
     await wait(next, () => document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '1' && !document.querySelector('.score'));
     await context.close();
@@ -151,11 +151,21 @@ async function read(page) { return page.evaluate(key => JSON.parse(localStorage.
     await target.locator('summary').filter({hasText:'Incidencia con otro dispositivo'}).click();
     await target.locator('#restore-progress').click();
     await target.locator('#recovery-file').setInputFiles({name:'progreso.json',mimeType:'application/json',buffer:cipher});
+    const blankBefore=await target.evaluate(key=>localStorage.getItem(key),key);
+    await target.locator('#recovery-password').fill('Contraseña-incorrecta-2026!');
+    await target.locator('#recovery-action').click();
+    await target.locator('#recovery-status').filter({hasText:'Contraseña incorrecta o copia dañada.'}).waitFor();
+    assert.equal(await target.evaluate(key=>localStorage.getItem(key),key),blankBefore);
     await target.locator('#recovery-password').fill('Emergencia-prueba-2026!');
-    target.on('dialog',d=>d.accept());await target.locator('#recovery-action').click();
+    target.once('dialog',d=>d.dismiss());await target.locator('#recovery-action').click();
+    await target.locator('#recovery-status').filter({hasText:'Restauración cancelada.'}).waitFor();
+    assert.equal(await target.evaluate(key=>localStorage.getItem(key),key),blankBefore);
+    await target.locator('#recovery-password').fill('Emergencia-prueba-2026!');
+    target.once('dialog',d=>d.accept());await target.locator('#recovery-action').click();
     await target.getByRole('heading',{name:'Itinerario'}).waitFor();
     const restored=await read(target);assert.deepEqual(restored.group,expected.group);assert.deepEqual(restored.answers,expected.answers);
     assert.notEqual(restored.generation,expected.generation);
+    assert.equal(await target.locator('#restore-progress').count(),0);
     await target.locator('nav [data-tab=list]').click();await target.locator('.list-item[data-open="1"]').click();
     assert.ok(await target.locator('#check').isDisabled());
     await recoverySource.close();await recoveryTarget.close();

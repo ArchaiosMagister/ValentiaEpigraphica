@@ -142,6 +142,12 @@ async function origin(){
   assert.equal(await t.locator('#presentation-content [data-mode=individual] .visual-podium .rank-card').count(),3);
   assert.equal(await t.locator('#presentation-content [data-mode=individual] .accessit').count(),1);
   assert.doesNotMatch(await t.locator('#presentation-content').textContent(),/QuintoOculto/);
+  assert.equal(await t.locator('#teacher-private').isVisible(),false);
+  await t.emulateMedia({media:'print'});
+  assert.equal(await t.locator('#teacher-private').isVisible(),false);
+  assert.equal(await t.locator('#ranking-presentation').isVisible(),true);
+  assert.doesNotMatch(await t.locator('#presentation-content').textContent(),/QuintoOculto/);
+  await t.emulateMedia({media:'screen'});
   assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
   await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
   console.log(engine+': inscripción QR, recarga, duplicados, entrega y ranking OK');

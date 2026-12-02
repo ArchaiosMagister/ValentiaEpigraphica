@@ -550,9 +550,11 @@ function startGPS() {
 const recoveryDialog=document.querySelector('#recovery-dialog');
 let recoveryMode='',recoveryBusy=false;
 function openRecovery(mode){
- if(recoveryBusy||!globalThis.crypto?.subtle||!recoveryDialog.showModal)return;
- if(mode==='restore'&&(state.group||Object.keys(answers).length||memoryOnly))return;
+ if(recoveryBusy)return;
+ if(!globalThis.crypto?.subtle||!recoveryDialog.showModal){alert('Este navegador no admite la recuperación cifrada. Usa un navegador compatible mediante HTTPS.');return;}
+ if(mode==='restore'&&(state.group||Object.keys(answers).length||memoryOnly)){alert('Solo se puede restaurar en un dispositivo sin inscripción ni respuestas, con almacenamiento disponible.');return;}
  if(mode==='backup'&&(!state.group||!started))return;
+ if(bankVersion!=='current'){alert('Las copias de recuperación solo son compatibles con el cuestionario vigente. Conserva este dispositivo para entregar el resultado.');return;}
  recoveryMode=mode;const exporting=mode==='backup';
  document.querySelector('#recovery-title').textContent=exporting?'Copia de emergencia':'Restaurar progreso';
  document.querySelector('#recovery-help').textContent=exporting?'Elige una contraseña de al menos 12 caracteres. Guarda la copia fuera de este dispositivo. Pide ayuda al profesor.':'Solo se restaura en un dispositivo sin inscripción ni respuestas previas. Usa una copia del cuestionario vigente, con su contraseña y bajo supervisión del profesor.';
@@ -591,6 +593,7 @@ document.querySelector('#recovery-form').onsubmit=async e=>{
    const url=URL.createObjectURL(new Blob([sealed.raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-progreso-cifrado.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    output.textContent='Descarga solicitada. Comprueba que tienes el archivo guardado fuera de este dispositivo.';
   }else{
+   if(typeof password!=='string'||password.length<12||password.length>256)throw Error('La contraseña debe tener entre 12 y 256 caracteres.');
    if(!file||file.size>500000)throw Error('Selecciona una copia válida de hasta 500 KB.');
    const next=validatedRecovery((await VE_VAULT.open(await file.text(),password)).session);
    if(!confirm('¿Restaurar esta inscripción y sus respuestas en este dispositivo? Confírmalo con el profesor.')){output.textContent='Restauración cancelada.';return;}
@@ -598,6 +601,7 @@ document.querySelector('#recovery-form').onsubmit=async e=>{
    const commit=()=>{
     if(state.group||Object.keys(answers).length||memoryOnly)throw Error('Ya hay progreso en este dispositivo.');
     const saved=JSON.parse(localStorage.getItem(key)||'{}');
+    if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('El almacenamiento contiene datos no reconocidos; no se sobrescribirán.');
     if(saved.group||Object.keys(saved.answers||{}).length)throw Error('Ya hay una inscripción o respuestas guardadas. No se sobrescribirán.');
     localStorage.setItem(key,JSON.stringify(next));
    };

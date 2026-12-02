@@ -560,3 +560,8 @@ body.presenting .demo-entry{display:none}
 .podium-column[data-place="3"] .podium-base{height:54px;background:#95572e}
 @media(max-width:480px){.visual-podium{display:flex;flex-direction:column;align-items:stretch}.podium-column .rank-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;text-align:left}.podium-column .rank-score{text-align:right}.podium-base{display:none}}
 @media print{.demo-entry{display:none!important}.visual-podium{break-inside:avoid}}
+
+/* Audit: presentation-only printing and readable controls in small viewports. */
+@media print{body:has(#teacher-main) #teacher-main>:not(#ranking-presentation){display:none!important}body:has(#teacher-main) #ranking-presentation[hidden]{display:none!important}body:has(#teacher-main) .presentation-actions{display:none!important}}
+#device-report,#recovery-status,#update-status,#camera-check-status{overflow-wrap:anywhere}
+#photo-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
