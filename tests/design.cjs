@@ -59,6 +59,10 @@ async function theme(page, value) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
+    const manifestURL=new URL('manifest.webmanifest',base);
+    const manifest=await (await context.request.get(manifestURL.href)).json();
+    assert.equal(new URL(manifest.id,manifestURL.origin).pathname,'/ValentiaEpigraphica/');
+    assert.equal(new URL(manifest.start_url,manifestURL).pathname,new URL(manifest.scope,manifestURL).pathname);
     await page.getByText('Disponible sin conexión', { exact: true }).waitFor();
     await loadFonts(page);
     for (const value of themes) {
