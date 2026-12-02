@@ -547,6 +547,22 @@ function startGPS() {
   gpsMessage = 'Buscando tu ubicación…';
   beginWatch(false);
 }
+const photoViewer=document.querySelector('#photo-viewer'),photoFull=document.querySelector('#photo-full'),photoScroll=document.querySelector('#photo-scroll');
+let photoScale=1,photoTrigger=null;
+function setPhotoScale(value){
+ photoScale=Math.max(1,Math.min(4,value));photoFull.style.width=photoScale*100+'%';
+ document.querySelector('#photo-scale').textContent=Math.round(photoScale*100)+' %';
+ document.querySelector('#photo-minus').disabled=photoScale===1;document.querySelector('#photo-plus').disabled=photoScale===4;
+}
+document.querySelector('#photo-minus').onclick=()=>setPhotoScale(photoScale-.5);
+document.querySelector('#photo-plus').onclick=()=>setPhotoScale(photoScale+.5);
+document.querySelector('#close-photo').onclick=()=>photoViewer.close();
+photoViewer.addEventListener('close',()=>{photoFull.removeAttribute('src');photoTrigger?.focus({preventScroll:true});photoTrigger=null;});
+document.addEventListener('click',event=>{
+ const link=event.target.closest('.photo > a');if(!link||!link.querySelector('img')||!photoViewer.showModal||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();photoTrigger=link;photoFull.alt=link.querySelector('img').alt;photoFull.src=link.href;
+ setPhotoScale(1);photoViewer.showModal();photoScroll.scrollTop=0;photoScroll.scrollLeft=0;
+});
 document.addEventListener('click', event => {
   if(event.target.closest('#copy-result,#copy-registration')){const isRegistration=!!event.target.closest('#copy-registration');const field=document.querySelector(isRegistration?'#registration-code':'#result-code'),message=document.querySelector(isRegistration?'#copy-registration-status':'#copy-status');if(!field)return;field.focus();field.select();if(navigator.clipboard?.writeText){navigator.clipboard.writeText(field.value).then(()=>{message.textContent='Código copiado.';}).catch(()=>{message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';});}else message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';return;}
   const mapZone=event.target.closest('.map-zone');if(mapZone){main.querySelector('button[data-zone="'+mapZone.dataset.zone+'"]')?.click();return;}

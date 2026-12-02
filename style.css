@@ -533,3 +533,14 @@ body.presenting .device-preparation{display:none}
 .stat-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat-track{grid-column:1/-1;background:var(--stone);height:6px;border-radius:4px;overflow:hidden}.stat-track span{height:100%;display:block;background:var(--accent)}
 #learning-panel details{margin:8px 0}
+
+#photo-viewer{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(920px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:hidden}
+#photo-viewer[open]{display:flex;flex-direction:column}
+#photo-viewer::backdrop{background:rgba(15,10,7,.82)}
+#close-photo{min-width:44px;font-size:24px;padding:4px}
+.photo-zoom-tools{display:flex;gap:12px;align-items:center;justify-content:center;padding:8px;flex-shrink:0}
+.photo-zoom-tools button{min-width:44px;min-height:44px;font-size:22px}
+#photo-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;background:var(--stone)}
+#photo-full{display:block;width:100%;max-width:none;height:auto}
+.photo-tip{font-size:.875rem;padding:8px 12px;margin:0}
+#update-tools{margin-top:12px}#update-tools[hidden]{display:none!important}

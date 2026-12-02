@@ -51,7 +51,7 @@ function lock(){
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
  stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();$('learning-stats').replaceChildren();$('stats-mode').value='all';$('export-csv').disabled=true;
- for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state','backup-status'])$(id).textContent='';
+ for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state','backup-status','update-status'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
  loginStatus('Área bloqueada.');showLogin();
@@ -189,6 +189,7 @@ $('export-csv').onclick=()=>{
 };
 function render(){
  renderBackupStatus();renderLearning();
+ $('update-tools').hidden=!!session.roster.length||session.sealed;
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');
@@ -278,6 +279,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});w
 function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();try{const marker=backupMarker(storedRaw);if(marker)localStorage.setItem(backupMarkerKey,marker);}catch{}renderBackupStatus();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=exportBackup;
 $('dashboard-backup').onclick=exportBackup;
+$('check-update').onclick=async()=>{
+ if(!unlocked||busy||session.sealed||session.roster.length)return;
+ const button=$('check-update'),output=$('update-status'),token=epoch;button.disabled=true;output.textContent='Buscando actualización…';
+ const show=text=>{if(unlocked&&epoch===token&&!session.roster.length)output.textContent=text;};
+ try{
+  const registration=await navigator.serviceWorker?.getRegistration();if(!registration){show('No hay un service worker registrado. Abre la app con conexión.');return;}
+  await registration.update();
+  if(registration.waiting||registration.installing)show('Hay una versión en preparación. Cierra todas las pestañas de Valentia Epigraphica y vuelve a abrirla con conexión antes de inscribir al alumnado.');
+  else show('No se ha detectado una nueva versión en este navegador.');
+ }catch{show('No se pudo buscar una actualización. Comprueba la conexión.');}
+ finally{button.disabled=false;}
+};
 function hidePresentation(){
  $('ranking-presentation').hidden=true;document.body.classList.remove('presenting');
  if(unlocked)$('teacher-private').hidden=false;
