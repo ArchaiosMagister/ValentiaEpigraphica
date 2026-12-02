@@ -229,7 +229,15 @@ function render(){
 $('add-code').onclick=()=>add($('scan-text').value);
 const video=$('scan-video'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let stream=null,generation=0,scanning=false;
 function stop(){generation++;scanning=false;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('scan').textContent='Escanear QR';}
-function decodeImage(img,w,h){const scale=Math.min(1,1200/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height);return jsQR(data.data,data.width,data.height)?.data;}
+function decodeImage(img,w,h,fromFile=false){
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return;
+ const largest=Math.max(w,h),scales=fromFile?[Math.min(1,1200/largest),Math.min(2,1800/largest),Math.min(1,800/largest)]:[Math.min(1,1200/largest)];
+ const attempted=new Set();for(const scale of scales){
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale)),key=width+'x'+height;if(attempted.has(key))continue;attempted.add(key);
+  canvas.width=width;canvas.height=height;ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.imageSmoothingEnabled=scale<=1;ctx.drawImage(img,0,0,width,height);
+  const data=ctx.getImageData(0,0,width,height),decoded=jsQR(data.data,width,height)?.data;if(decoded)return decoded;
+ }
+}
 $('scan').onclick=async()=>{
  if(!unlocked||busy||session.closed)return;
  if($('check-camera').dataset.testing==='true'){status('Espera a que termine la prueba de cámara antes de escanear.');return;}
@@ -264,12 +272,12 @@ $('scan-file').onchange=async e=>{
    const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
    const img=new Image();img.src=url;await img.decode();
    if(!unlocked||token!==epoch)return;
-   code=decodeImage(img,img.naturalWidth,img.naturalHeight);
+   code=decodeImage(img,img.naturalWidth,img.naturalHeight,true);
   }catch(firstError){
    if(!unlocked||token!==epoch)return;
    if(typeof createImageBitmap!=='function')throw firstError;
    const bitmap=await createImageBitmap(file);
-   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height);}
+   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height,true);}
    finally{bitmap.close();}
   }
   if(code)await add(code);else status('No se encontró un QR legible.','error');

@@ -42,3 +42,6 @@ En Resultados se puede solicitar una copia cifrada del progreso iniciado, con co
 
 ## Auditoría RC33
 Se actualiza la regresión histórica de ampliación de fotografías al visor integrado y se comprueba zoom máximo sin red. Las pruebas de restauración incluyen contraseña incorrecta, cancelación y ausencia de sobreescritura. Las pruebas de privacidad abarcan impresión y presentación. CI ejecuta las suites independientes incluso cuando una anterior falla, manteniendo el fallo global, y comprueba la sintaxis de todos los archivos JavaScript. No se activa ninguna actualización automáticamente durante la actividad.
+
+## Auditoría RC34
+Los QR se dibujan con módulos nítidos en todos los temas. La lectura de imágenes prueba escalas acotadas y un fondo blanco, sin aplicar ese coste adicional al escaneo continuo por cámara. La regresión Chromium captura el QR real con densidad de pantalla doble, centrado y sin el menú fijo superpuesto; si falla, informa del mensaje de importación. La generación de sesión cambia con cada alta y cancelación, y otra pestaña adopta una restauración válida abriendo el itinerario, sin escribir sobre sus respuestas.

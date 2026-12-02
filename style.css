@@ -565,3 +565,6 @@ body.presenting .demo-entry{display:none}
 @media print{body:has(#teacher-main) #teacher-main>:not(#ranking-presentation){display:none!important}body:has(#teacher-main) #ranking-presentation[hidden]{display:none!important}body:has(#teacher-main) .presentation-actions{display:none!important}}
 #device-report,#recovery-status,#update-status,#camera-check-status{overflow-wrap:anywhere}
 #photo-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Keep QR modules sharp and independent of theme. */
+.result-qr,#student-access-qr{color-scheme:light;forced-color-adjust:none;background:#fff}.result-qr svg,#student-access-qr svg{shape-rendering:crispEdges;aspect-ratio:1}

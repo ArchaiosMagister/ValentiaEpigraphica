@@ -6,7 +6,7 @@ require('../data.js');
   const base = process.env.VE_URL || 'http://localhost:8765/ValentiaEpigraphica/';
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE });
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -163,7 +163,10 @@ require('../data.js');
     assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),storedBefore);
     assert.ok(await page.locator('#result-qr svg').isVisible());
     assert.match(await page.locator('#result-qr').locator('..').textContent(),/30\/31/);
-    const qrImage=await page.locator('#result-qr').screenshot();
+    // Center the real displayed QR away from the sticky navigation before capture.
+    await page.locator('#result-qr').evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
+    const qrImage=await page.locator('#result-qr').screenshot({scale:'device'});
+    const expectedCode=await page.locator('#result-code').inputValue();
     await page.goto(base+'teacher.html');
     await page.locator('#teacher-password').fill('contraseña-incorrecta');
     await page.locator('#unlock').click();
@@ -173,7 +176,8 @@ require('../data.js');
     const encrypted=await page.evaluate(()=>localStorage.getItem('ve-teacher-vault-v1'));
     assert.ok(!encrypted.includes('Manuel')&&!encrypted.includes(groupCode)&&!encrypted.includes(password));
     await page.locator('#scan-file').setInputFiles({name:'result.png',mimeType:'image/png',buffer:qrImage});
-    await page.getByText('Resultado recibido:',{exact:false}).waitFor();
+    try{await page.getByText('Resultado recibido:',{exact:false}).waitFor({timeout:10000});}catch(error){throw new Error('No se pudo importar la captura real del QR: '+await page.locator('#teacher-status').textContent()+' · '+error.message);}
+    assert.ok(expectedCode.startsWith('VE3:'));
     assert.match(await page.locator('#groups').textContent(),/30\/31/);
     assert.equal(await page.locator('.rank-card.medal-1 svg').count(),1);
     await page.locator('#scan-file').setInputFiles({name:'result.png',mimeType:'image/png',buffer:qrImage});

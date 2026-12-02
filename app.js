@@ -105,7 +105,7 @@ function adopt(next) {
   if (reset) {
     consulting=false;
     stopGPS();
-    tab = 'welcome';
+    tab = next.group&&next.started?'route':'welcome';
     selected = null;
   } else if (tab === 'recap' && !recapUnlocked()) {
     tab = 'results';
@@ -285,7 +285,7 @@ ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registr
     const g=competition.group({id:crypto.randomUUID(),names,school,code:manual||competition.makeCode(school),qr:!manual});
     if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (máximo 40 caracteres por nombre).';return;}
     submit.disabled=true;
-    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;});
+    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;next.generation=crypto.randomUUID();});
   });
 }
 function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, inscríbete.</p><button id="consult-register" class="wide" type="button">Registrarse</button></div>';}
@@ -640,7 +640,7 @@ document.addEventListener('click', event => {
   else if(b.id==='edit-registration'&&state.group?.qr&&!started){
     if(!confirm('¿Corregir los datos? Si el profesor ya ha escaneado el QR, debe retirar esa inscripción antes de registrar la nueva.'))return;
     b.disabled=true;registrationDraft=state.group;
-    void persist('start',next=>{if(next.group?.qr&&!next.started){next.group=null;next.answers={};next.started=false;}});
+    void persist('start',next=>{if(next.group?.qr&&!next.started){next.group=null;next.answers={};next.started=false;next.generation=crypto.randomUUID();}});
   }
   else if(b.id==='consult-start'&&!state.group){consulting=true;void go('route');}
   else if(b.id==='consult-register'&&consulting){consulting=false;void go('welcome');}
