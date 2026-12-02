@@ -50,7 +50,7 @@ function lock(){
  if(!unlocked)return;
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
- stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
+ stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();$('learning-stats').replaceChildren();$('stats-mode').value='all';$('export-csv').disabled=true;
  for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state','backup-status'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
@@ -172,8 +172,23 @@ function renderRoster(){
  $('roster-count').textContent=shown+' de '+roster.length+' grupos · '+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
 }
 $('roster-search').oninput=renderRoster;$('roster-filter').onchange=renderRoster;
+function renderLearning(){
+ const el=$('learning-stats');if(!unlocked){el.replaceChildren();return;}
+ const mode=$('stats-mode').value,records=session.records.filter(r=>mode==='all'||C.mode(r)===mode),stats=C.learningStats(records);
+ $('export-csv').disabled=!session.closed||!session.records.length;
+ if(!stats.count){el.textContent='Todavía no hay resultados para esta modalidad.';return;}
+ const bar=row=>{const percent=Math.round(100*row.correct/row.total);return '<div class="stat-row"><span>'+esc(row.title)+'</span><strong>'+percent+' % ('+row.correct+'/'+row.total+')</strong><div class="stat-track" aria-hidden="true"><span style="width:'+percent+'%"></span></div></div>';};
+ const sorted=stats.questions.slice().sort((a,b)=>a.correct-b.correct);
+ el.innerHTML='<p>'+stats.count+' participaciones recibidas. Porcentaje de aciertos en el primer intento.</p><details><summary>Por inscripción</summary>'+stats.inscriptions.map(bar).join('')+'</details>'+(stats.categories.length?'<details><summary>Por contenido</summary>'+stats.categories.map(bar).join('')+'</details>':'<p class="muted">El cuestionario histórico no tiene clasificación por contenidos.</p>')+'<details><summary>Por pregunta (de menor a mayor acierto)</summary>'+sorted.map(q=>bar({...q,title:(q.id==='recap'?'Recapitulación':'Ficha '+q.id)+' · '+q.index+'. '+q.text.replaceAll('*','')})).join('')+'</details>';
+}
+$('stats-mode').onchange=renderLearning;
+$('export-csv').onclick=()=>{
+ if(!unlocked||busy||!session.closed||!session.records.length)return;
+ if(!confirm('El CSV contiene nombres y puntuaciones sin cifrar. ¿Descargar para uso docente privado?'))return;
+ const url=URL.createObjectURL(new Blob([C.resultCSV(session.records)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='valentia-puntuaciones.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function render(){
- renderBackupStatus();
+ renderBackupStatus();renderLearning();
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');

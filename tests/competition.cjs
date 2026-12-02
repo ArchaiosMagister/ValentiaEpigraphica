@@ -47,3 +47,13 @@ const tied=order.map((x,i)=>i===4?{...x,score:28}:x);
 assert.deepEqual(C.individualHonours(tied).shown,tied.slice(0,3));
 assert.equal(C.individualHonours(tied).cutoffTie,true);
 assert.equal(C.individualHonours(Array(5).fill(order[0])).shown.length,0);
+
+const stats=C.learningStats([a,b]);
+assert.equal(stats.count,2);assert.equal(stats.questions.length,31);assert.equal(stats.inscriptions.length,9);
+assert.ok(stats.questions.every(q=>q.correct===1&&q.total===2));
+assert.equal(stats.categories.reduce((n,x)=>n+x.total,0),62);
+assert.equal(C.learningStats([oldResult]).categories.length,0);
+assert.throws(()=>C.learningStats([a,oldResult]));
+const csv=C.resultCSV([a,soloResult,{...soloResult,names:['=1+1']}]);
+assert.ok(csv.startsWith('\uFEFF'));assert.match(csv,/Lucía/);assert.match(csv,/"'=1\+1"/);
+assert.ok(!csv.includes(soloResult.code));assert.equal(csv.split('\r\n').length,5);

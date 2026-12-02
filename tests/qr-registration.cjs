@@ -31,6 +31,9 @@ async function origin(){
   const student=await browser.newContext(),teacher=await browser.newContext(),individual=await browser.newContext(),s=await student.newPage(),t=await teacher.newPage(),u=await individual.newPage();
   await s.goto(base);await t.goto(base+'teacher.html');await u.goto(base);await u.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await s.getByText('Disponible sin conexión',{exact:true}).waitFor();
+  await s.locator('.device-preparation summary').click();await s.locator('#check-device').click();
+  await s.locator('#device-report').filter({hasText:'Puedes continuar.'}).waitFor();
+  await s.locator('.device-preparation summary').click();
   await t.waitForFunction(()=>!!navigator.serviceWorker.controller);
   // Stop a dedicated real origin instead of emulating offline in WebKit.
   // The main CI origin remains available for the other test suites.
@@ -99,7 +102,8 @@ async function origin(){
   await t.locator('#seal-roster').click();await t.getByText('Registro cerrado',{exact:true}).waitFor();await t.locator('#backup-status[data-state=pending]').waitFor();
   await s.locator('#confirm-registration').click();await s.getByRole('heading',{name:'Itinerario'}).waitFor();
   assert.equal(await s.locator('.map-zone[data-state=pending]').count(),4);
-  await s.locator('.map-zone[data-zone="1"] .dot').click();
+  await s.locator('.map-zone[data-zone="1"] .dot').scrollIntoViewIfNeeded();
+  await s.locator('.map-zone[data-zone="1"] .dot').click({position:{x:10,y:6}});
   await s.locator('#quiz').waitFor();
   await s.evaluate(()=>{const x=VE_DATA.items[0];for(const [i,q] of x.questions.entries())document.querySelector('input[name=q'+i+'][value="'+q.correct+'"]').click();document.querySelector('#check').click();});
   await s.locator('#next-pending').filter({hasText:'Siguiente pendiente · II'}).waitFor();
@@ -127,6 +131,10 @@ async function origin(){
   for(const mode of ['group','individual']){assert.equal(await t.locator('#groups [data-mode='+mode+'] .rank-card.medal-1').count(),1);assert.equal(await t.locator('#schools [data-mode='+mode+']').count(),1);}
   await t.getByRole('button',{name:'Ranking',exact:true}).click();
   await t.locator('#close-ranking').click();await t.getByText('Clasificación definitiva cerrada',{exact:true}).waitFor();
+  assert.ok(await t.locator('#export-csv').isEnabled());
+  await t.locator('#stats-mode').selectOption('individual');
+  assert.match(await t.locator('#learning-stats').textContent(),/5 participaciones/);
+  assert.doesNotMatch(await t.locator('#learning-stats').textContent(),/QuintoOculto/);
   await t.locator('#dashboard-ranking').click();await t.locator('#ranking-presentation').waitFor({state:'visible'});
   assert.match(await t.locator('#presentation-content').textContent(),/31\/31/);
   assert.equal(await t.locator('#presentation-content [data-mode=group] .rank-card').count(),1);

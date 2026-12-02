@@ -520,3 +520,16 @@ body.presenting .storage-protection{display:none}
 .map .map-tick{fill:var(--good);font-weight:800;font-size:16px;paint-order:stroke;stroke:var(--paper);stroke-width:2}
 .map-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.8rem;color:var(--muted)}
 #next-pending[hidden]{display:none!important}#next-pending{margin:0 0 10px}
+
+.map-zone text,.map-zone title{pointer-events:none}
+.device-preparation{max-width:708px;margin:8px auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+body:not(.presenting)>.device-preparation{width:calc(100% - 32px)}
+.device-preparation p{font-size:.875rem;margin:6px 0}
+#device-report p[data-state=ok]{color:var(--good)}#device-report p[data-state=bad]{color:var(--bad)}
+#teacher-main .device-preparation{margin:0 0 14px}
+body.presenting .device-preparation{display:none}
+@media print{.device-preparation{display:none!important}}
+.stat-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.875rem}
+.stat-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat-track{grid-column:1/-1;background:var(--stone);height:6px;border-radius:4px;overflow:hidden}.stat-track span{height:100%;display:block;background:var(--accent)}
+#learning-panel details{margin:8px 0}

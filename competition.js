@@ -118,5 +118,26 @@ globalThis.VE_COMP=(()=>{
   if(new Set(records.map(x=>x.bank)).size>1)throw Error('La clasificación contiene cuestionarios distintos.');
   return ['group','individual'].filter(m=>roster.some(g=>mode(g)===m)||records.some(g=>mode(g)===m)).map(m=>({mode:m,roster:roster.filter(g=>mode(g)===m),...ranks(records.filter(g=>mode(g)===m))}));
  }
- return {schools,total,group,validate,encode,decode,ranks,mode,modeRanks,individualHonours,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
+ const categoryMap={1:['Sintaxis','Sociedad e instituciones','Tipología epigráfica','Onomástica'],2:['Sintaxis','Sociedad e instituciones','Tipología epigráfica'],3:['Sintaxis','Lectura epigráfica','Tipología epigráfica'],4:['Sintaxis','Morfología','Tipología epigráfica','Morfología'],5:['Sintaxis','Léxico','Tipología epigráfica'],6:['Sintaxis','Sociedad e instituciones','Tipología epigráfica'],7:['Sintaxis','Sociedad e instituciones','Tipología epigráfica'],8:['Sintaxis','Sociedad e instituciones','Tipología epigráfica'],recap:['Morfología','Abreviaturas','Abreviaturas','Lectura epigráfica','Lectura epigráfica']};
+ const currentBank=signature([...VE_CURRENT_DATA.items,VE_CURRENT_DATA.recap]);
+ function learningStats(records){
+  if(!records.length)return {count:0,questions:[],inscriptions:[],categories:[]};
+  if(new Set(records.map(r=>r.bank)).size!==1)throw Error('Cuestionarios distintos.');
+  const valid=records.map(validate),bank=valid[0].bank,list=banks.get(bank),count=valid.length;
+  let offset=0;const questions=[],inscriptions=[],categories=new Map();
+  for(const x of list){let correct=0;for(const [i,q] of x.questions.entries()){
+   const hits=valid.reduce((sum,r)=>sum+Number(r.first[offset]===q.correct),0);offset++;correct+=hits;
+   const category=bank===currentBank?categoryMap[x.id]?.[i]||'Otros':null;
+   questions.push({id:x.id,index:i+1,title:x.title,text:q.text,correct:hits,total:count,category});
+   if(category){const row=categories.get(category)||{title:category,correct:0,total:0};row.correct+=hits;row.total+=count;categories.set(category,row);}
+  }inscriptions.push({title:x.title,correct,total:x.questions.length*count});}
+  return {count,questions,inscriptions,categories:[...categories.values()]};
+ }
+ function resultCSV(records){
+  const cell=value=>{let s=String(value);if(/^[\\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+  const rows=[['Modalidad','Instituto','Nombre(s)','Puntuación','Máximo','Nota sobre 10']];
+  for(const r of records.map(validate)){rows.push([mode(r)==='individual'?'Individual':'Grupo',schools[r.school],r.names.join(' / '),r.score,r.first.length,(10*r.score/r.first.length).toFixed(2).replace('.',',')]);}
+  return '\uFEFF'+rows.map(row=>row.map(cell).join(';')).join('\r\n')+'\r\n';
+ }
+ return {schools,total,group,validate,encode,decode,ranks,learningStats,resultCSV,mode,modeRanks,individualHonours,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
 })();
