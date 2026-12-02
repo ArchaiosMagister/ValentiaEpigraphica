@@ -498,3 +498,12 @@ body.presenting .access-qr-tools{display:none}
 /* Three student tools must wrap as whole controls, never shrink below their contents. */
 .student-tools .install-panel{flex:1 1 124px;min-width:0;max-width:100%}.student-tools .install-button{max-width:100%;white-space:normal}.student-tools>a,.student-tools>button{flex:0 0 auto;max-width:100%}.student-tools .install-panel p{overflow-wrap:anywhere}
 @media(max-width:480px){.student-tools .install-panel{flex:1 1 100%;}.student-tools .install-button{width:100%}}
+
+/* Persistent storage permission: independent of installation and progress. */
+.storage-protection{max-width:740px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.storage-protection button{min-height:44px;max-width:100%;font-size:.875rem;font-weight:650;color:var(--green)}
+.storage-protection p{flex:1 1 200px;min-width:0;margin:0;font-size:.875rem;overflow-wrap:anywhere;color:var(--muted)}
+.storage-protection[data-state=granted] p{color:var(--good)}
+#teacher-main .storage-protection{padding:0;margin:0 0 14px}
+body.presenting .storage-protection{display:none}
+@media print{.storage-protection{display:none!important}}

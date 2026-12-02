@@ -19,7 +19,7 @@ async function layout(page, label) {
     const result = await page.evaluate(() => ({
       viewport: innerWidth,
       root: document.documentElement.scrollWidth,
-      controls: [...document.querySelectorAll('nav:not([hidden]) button, #theme, #how-it-works')].map(e => {
+      controls: [...document.querySelectorAll('nav:not([hidden]) button, #theme, #how-it-works, #protect-storage')].map(e => {
         const r = e.getBoundingClientRect();
         return { width: r.width, height: r.height, left: r.left, right: r.right };
       }),
@@ -149,6 +149,8 @@ async function theme(page, value) {
     assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller),
       'Offline navigation must remain controlled by the service worker');
     await loadFonts(page);
+    await page.locator('.storage-protection[data-state]').waitFor();
+    assert.ok(await page.locator('#protect-storage').isVisible());
     await page.locator('nav [data-tab=list]').click();
     await page.locator('.list-item[data-open="1"]').click();
     assert.ok(await page.locator('.photo img').first().evaluate(img => img.decode().then(() => img.naturalWidth)));

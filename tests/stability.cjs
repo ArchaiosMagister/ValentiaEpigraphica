@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const key = 'valentia-epigraphica-v1';
 const engine = process.env.VE_BROWSER || 'chromium';
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
-let release = '1.0-rc26-inscripcion-qr';
+let release = '1.0-rc27-almacenamiento-persistente';
 let failPhoto = false;
 const server = http.createServer(async (req, res) => {
   try {
@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     let data = await fs.readFile(file);
-    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc26-inscripcion-qr';", "const release = '" + release + "';");
+    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc27-almacenamiento-persistente';", "const release = '" + release + "';");
     res.writeHead(200, {'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':'no-store'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
@@ -126,14 +126,14 @@ async function read(page) { return page.evaluate(key => JSON.parse(localStorage.
     await a.evaluate(() => window.dispatchEvent(new Event('online')));
     await ready(a);
     // Update with a waiting worker, retaining the progress across activation.
-    release = '1.0-rc26-inscripcion-qr-fixture-update';
+    release = '1.0-rc27-almacenamiento-persistente-fixture-update';
     await a.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await wait(a, async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
     await b.close(); await a.close();
     const next = await context.newPage();
     await next.goto(base); await ready(next);
     await wait(next, async () => (await caches.keys()).some(k => k.endsWith('fixture-update')) &&
-      !(await caches.keys()).some(k => k.endsWith('1.0-rc26-inscripcion-qr')));
+      !(await caches.keys()).some(k => k.endsWith('1.0-rc27-almacenamiento-persistente')));
     await next.locator('nav [data-tab=results]').click();
     await wait(next, () => document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '1' && !document.querySelector('.score'));
     await context.close();
@@ -184,6 +184,42 @@ async function read(page) { return page.evaluate(key => JSON.parse(localStorage.
     await d.locator('nav [data-tab=results]').click();
     await wait(d, () => document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '1' && !document.querySelector('.score'));
     await blocked.close();
+    // Storage permission is independent of student progress and teacher vault.
+    for (const scenario of ['granted', 'denied', 'error', 'unsupported', 'already']) {
+      const ctx = await browser.newContext();
+      await ctx.addInitScript(scenario => {
+        let active = scenario === 'already';
+        window.protectionCalls = 0;
+        Object.defineProperty(navigator, 'storage', { configurable: true, value: scenario === 'unsupported' ? undefined : {
+          persisted: async () => active,
+          persist: async () => {
+            window.protectionCalls++;
+            if (scenario === 'error') throw new Error('Fixture rejection');
+            active = scenario === 'granted';
+            return active;
+          }
+        }});
+      }, scenario);
+      const p = await ctx.newPage();
+      for (const target of [base, base + 'teacher.html']) {
+        await p.goto(target);
+        const control = p.locator('#protect-storage');
+        const before = await p.evaluate(() => JSON.stringify(localStorage));
+        const initial = scenario === 'already' ? 'granted' : scenario === 'unsupported' ? 'unsupported' : 'available';
+        await p.locator('.storage-protection[data-state="' + initial + '"]').waitFor();
+        if (initial === 'available') {
+          await control.click();
+          await p.locator('.storage-protection[data-state="' + scenario + '"]').waitFor();
+          assert.equal(await p.evaluate(() => window.protectionCalls), 1);
+          assert.equal(await control.isDisabled(), scenario === 'granted');
+        } else {
+          assert.equal(await control.isDisabled(), true);
+          assert.equal(await p.evaluate(() => window.protectionCalls), 0);
+        }
+        assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), before);
+      }
+      await ctx.close();
+    }
     // Deterministic GPS callbacks, including a callback arriving after stop.
     const geo = await browser.newContext({colorScheme:'light'});
     await geo.addInitScript(() => {
