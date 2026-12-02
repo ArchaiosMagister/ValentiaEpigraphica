@@ -544,3 +544,19 @@ body.presenting .device-preparation{display:none}
 #photo-full{display:block;width:100%;max-width:none;height:auto}
 .photo-tip{font-size:.875rem;padding:8px 12px;margin:0}
 #update-tools{margin-top:12px}#update-tools[hidden]{display:none!important}
+
+#recovery-dialog,#demo-dialog{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(600px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+#recovery-dialog::backdrop,#demo-dialog::backdrop{background:rgba(15,10,7,.8)}
+#close-recovery,#close-demo{min-width:44px;font-size:24px;padding:4px}
+.demo-entry{margin-bottom:10px}.demo-banner{background:var(--stone);border-left:3px solid var(--accent);padding:10px;font-weight:700}
+#demo-stage{font-weight:700}#demo-content{padding:0 0 16px}
+body.presenting .demo-entry{display:none}
+.visual-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;margin:12px 0}
+.podium-column{display:grid;gap:5px;min-width:0}.podium-column[data-place="1"]{grid-column:2;grid-row:1}.podium-column[data-place="2"]{grid-column:1;grid-row:1}.podium-column[data-place="3"]{grid-column:3;grid-row:1}
+.podium-column .rank-card{display:flex;flex-direction:column;text-align:center;padding:8px;gap:5px}.podium-column .rank-score{text-align:center}.podium-column .rank-main{width:100%}.podium-column .rank-meter{display:none}
+.podium-base{display:grid;place-items:center;color:#fff;font-size:26px;font-weight:700;border-radius:6px 6px 0 0;background:#947443;min-height:44px}
+.podium-column[data-place="1"] .podium-base{height:110px;background:#926716}
+.podium-column[data-place="2"] .podium-base{height:76px;background:#606d7a}
+.podium-column[data-place="3"] .podium-base{height:54px;background:#95572e}
+@media(max-width:480px){.visual-podium{display:flex;flex-direction:column;align-items:stretch}.podium-column .rank-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;text-align:left}.podium-column .rank-score{text-align:right}.podium-base{display:none}}
+@media print{.demo-entry{display:none!important}.visual-podium{break-inside:avoid}}

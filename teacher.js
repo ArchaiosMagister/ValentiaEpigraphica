@@ -303,7 +303,15 @@ $('show-ranking').onclick=()=>{
   const label=s.mode==='individual'?'Individual':'En grupo',eligible=s.institutes.filter(x=>x.count),best=eligible[0];
   const winners=best?eligible.filter(x=>x.sum*best.count===best.sum*x.count):[];
   const winnerText=winners.length===2?'Empate entre institutos':eligible.length===2?'Instituto ganador':'Único instituto con resultados';
-  const groupView=$('groups').querySelector('[data-mode="'+s.mode+'"]').innerHTML;
+  const source=$('groups').querySelector('[data-mode="'+s.mode+'"]'),copy=source.cloneNode(true),podium=document.createElement('div');podium.className='visual-podium';podium.setAttribute('aria-label','Primeros puestos');
+  for(const place of [1,2,3]){
+   const cards=[...copy.querySelectorAll('.rank-card[data-rank="'+place+'"]')];if(!cards.length)continue;
+   const column=document.createElement('div');column.className='podium-column';column.dataset.place=place;
+   const base=document.createElement('div');base.className='podium-base';base.textContent=place+'º';
+   column.append(...cards,base);podium.append(column);
+  }
+  if(podium.childElementCount)copy.prepend(podium);
+  const groupView=copy.innerHTML;
   const schoolView=eligible.map(x=>'<div class="presentation-school"><strong>'+esc(x.name)+'</strong><span>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(x.sum/x.count/C.total*100)+' %</span></div>').join('');
   return '<section data-mode="'+s.mode+'"><div class="presentation-hero"><h2>'+label+'</h2><p class="muted">'+winnerText+'</p><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+s.groups.length+' participaciones clasificadas</p></div><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos · '+label+'</h3>'+schoolView+'</section>';
  }).join('');
@@ -332,4 +340,21 @@ accessButton.onclick=()=>{
 };
 $('close-access-qr').onclick=()=>accessDialog.close();
 accessDialog.addEventListener('close',()=>accessButton.focus({preventScroll:true}));
+const demoDialog=$('demo-dialog');let demoStep=0;
+function renderDemo(){
+ const stages=[
+  ['1. Inscripción','Simula el registro del grupo ficticio A y del participante individual ficticio B. En la jornada real, escanea sus QR y comprueba presencialmente los nombres.','Simular inscripción A'],
+  ['1. Inscripción','Grupo A inscrito. Ahora se simula la inscripción individual B.','Simular inscripción B'],
+  ['2. Cerrar registro','Dos participaciones ficticias inscritas. Cierra el registro antes de que comience el recorrido.','Simular cierre del registro'],
+  ['3. Recogida','Registro cerrado. El grupo A ha completado las ocho inscripciones y la recapitulación.','Simular entrega A'],
+  ['3. Recogida','Una entrega ficticia recibida. Falta la participación B.','Simular entrega B'],
+  ['4. Clasificación','Dos entregas ficticias recibidas. Puedes cerrar la clasificación.','Simular cierre final'],
+  ['5. Fin del ensayo','Clasificaciones separadas: grupo A, 30/31; participante B, 27/31. En la jornada real el profesor podrá descargar una copia cifrada.','Terminar ensayo']
+ ];
+ const [heading,description,label]=stages[demoStep];$('demo-stage').textContent=heading;$('demo-content').textContent=description;$('demo-next').textContent=label;
+}
+$('start-demo').onclick=()=>{if(busy)return;stop();demoStep=0;renderDemo();demoDialog.showModal();};
+$('demo-next').onclick=()=>{if(demoStep===6){demoDialog.close();return;}demoStep++;renderDemo();};
+$('close-demo').onclick=()=>demoDialog.close();
+demoDialog.addEventListener('close',()=>{demoStep=0;$('demo-content').textContent='';});
 showLogin();if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>status('No se pudo preparar el uso sin conexión.'));

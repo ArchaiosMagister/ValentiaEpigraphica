@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc31-fotografias-y-actualizacion';
+const release = '1.0-rc32-recuperacion-y-podio';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([

@@ -267,7 +267,7 @@ function renderWelcome() {
 ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registro no cuenta para la clasificación. Al comenzar se sustituirá por una actividad nueva.</p>' : ''}
 <p id="group-error" role="alert"></p><button class="primary wide" type="submit">Generar QR de inscripción</button></form>
       <div class="consult-entry"><p class="muted">¿Solo quieres leer las inscripciones y consultar el mapa?</p><button id="consult-start" class="wide" type="button">Consultar sin registrarse</button></div>
-      ${inscriptionTypes(true)}
+      <details class="consult-entry"><summary>Incidencia con otro dispositivo</summary><p class="muted">Si guardaste una copia cifrada del progreso, puedes recuperarla aquí con ayuda del profesor.</p><button id="restore-progress" type="button" class="wide">Restaurar copia de progreso</button></details>${inscriptionTypes(true)}
     </div>
   </section>`;
   const modeInput=main.querySelector('#participation-mode'),namesInput=main.querySelector('#group-names');
@@ -469,7 +469,7 @@ function competitionCard(){
   return header+'<p>Puntuación de clasificación (primer intento): <strong>'+result.score+'/'+competition.total+'</strong></p><div class="result-qr" id="result-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p><strong>Entrega del resultado.</strong> Enseña el QR al profesor con el brillo de la pantalla alto y espera su confirmación. Puedes volver a esta pantalla cuando lo necesites, incluso sin conexión.</p><details><summary>Si la cámara no lee el QR</summary><p>Enseña el código de respaldo al profesor o copia el texto.</p><textarea readonly id="result-code" aria-label="Código de resultado">'+esc(code)+'</textarea><button type="button" id="copy-result" class="wide">Copiar código de resultado</button><p role="status" id="copy-status"></p></details></div>';
  }catch(e){return header+'<p role="alert">No se ha podido generar el código: '+esc(e.message)+'</p></div>';}
 }
-function renderResults(){main.innerHTML=`<h2>Resultados</h2>${finished()?competitionCard():''}<div class="card">${progress()}${finished()?'<p class="muted">Puntuación de las inscripciones</p><div class="score">'+score()+'/'+totalQuestions+'</div>':'<p class="muted" id="pending-correction">La puntuación y la corrección se mostrarán al completar las ocho inscripciones y la recapitulación.</p>'}<p>${count()===8?'Ocho inscripciones completadas.':'Puedes continuar en cualquier momento.'}</p></div>${recapCard()}<div class="card">${items.map(x=>`<div class="zone"><button data-open="${x.id}">${x.roman}. ${esc(x.title)}</button><strong>${finished()?points(x)+'/'+x.questions.length:complete(x)?'Entregada':'Pendiente'}</strong></div>`).join('')}</div>${finished()?'':competitionCard()}`}
+function renderResults(){main.innerHTML=`<h2>Resultados</h2>${finished()?competitionCard():''}<div class="card">${progress()}${finished()?'<p class="muted">Puntuación de las inscripciones</p><div class="score">'+score()+'/'+totalQuestions+'</div>':'<p class="muted" id="pending-correction">La puntuación y la corrección se mostrarán al completar las ocho inscripciones y la recapitulación.</p>'}<p>${count()===8?'Ocho inscripciones completadas.':'Puedes continuar en cualquier momento.'}</p></div>${recapCard()}<div class="card">${items.map(x=>`<div class="zone"><button data-open="${x.id}">${x.roman}. ${esc(x.title)}</button><strong>${finished()?points(x)+'/'+x.questions.length:complete(x)?'Entregada':'Pendiente'}</strong></div>`).join('')}</div>${finished()?'':competitionCard()}<details class="card"><summary>Copia de emergencia</summary><p class="muted">Solo si necesitas trasladar el progreso a otro dispositivo. Guarda la copia cifrada fuera de este dispositivo y conserva su contraseña. No se pueden recuperar respuestas posteriores a la copia.</p><button id="backup-progress" class="wide" type="button">Guardar copia cifrada del progreso</button></details>`}
 function render(){syncDetail=null;document.querySelector("nav").hidden=tab==="welcome";document.querySelector('nav [data-tab=results]').hidden=consulting;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===(tab==='detail'?'list':tab==='recap'?'results':tab)?'page':'false'));({welcome:renderWelcome,route:renderRoute,list:renderList,detail:renderDetail,recap:renderRecap,results:renderResults}[tab])();if(consulting&&tab!=='welcome')main.insertAdjacentHTML('afterbegin',consultationBanner());if(!storageOK)document.querySelector('#storage-status').textContent='No se pudo acceder al progreso guardado en este dispositivo.'}
 async function go(t, id) {
   if (t === 'recap' && !recapUnlocked()) return;
@@ -547,6 +547,70 @@ function startGPS() {
   gpsMessage = 'Buscando tu ubicación…';
   beginWatch(false);
 }
+const recoveryDialog=document.querySelector('#recovery-dialog');
+let recoveryMode='',recoveryBusy=false;
+function openRecovery(mode){
+ if(recoveryBusy||!globalThis.crypto?.subtle||!recoveryDialog.showModal)return;
+ if(mode==='restore'&&(state.group||Object.keys(answers).length||memoryOnly))return;
+ if(mode==='backup'&&(!state.group||!started))return;
+ recoveryMode=mode;const exporting=mode==='backup';
+ document.querySelector('#recovery-title').textContent=exporting?'Copia de emergencia':'Restaurar progreso';
+ document.querySelector('#recovery-help').textContent=exporting?'Elige una contraseña de al menos 12 caracteres. Guarda la copia fuera de este dispositivo. Pide ayuda al profesor.':'Solo se restaura en un dispositivo sin inscripción ni respuestas previas. Usa una copia del cuestionario vigente, con su contraseña y bajo supervisión del profesor.';
+ document.querySelector('#recovery-form').reset();
+ document.querySelector('#recovery-file-wrap').hidden=exporting;
+ document.querySelector('#recovery-file').required=!exporting;
+ document.querySelector('#recovery-confirm-wrap').hidden=!exporting;
+ document.querySelector('#recovery-confirm').required=exporting;
+ document.querySelector('#recovery-action').textContent=exporting?'Descargar copia cifrada':'Restaurar copia';
+ document.querySelector('#recovery-status').textContent='';
+ recoveryDialog.showModal();
+}
+document.querySelector('#close-recovery').onclick=()=>{if(!recoveryBusy)recoveryDialog.close();};
+recoveryDialog.addEventListener('cancel',e=>{if(recoveryBusy)e.preventDefault();});
+recoveryDialog.addEventListener('close',()=>document.querySelector('#recovery-form').reset());
+function validatedRecovery(payload){
+ if(!payload||payload.kind!=='VE-student-recovery-v1'||payload.fingerprint!==competition.fingerprint||payload.state?.bank!==bankVersion||bankVersion!=='current')throw Error('La copia no pertenece al cuestionario vigente.');
+ const raw=payload.state,next=normalizedState(raw);
+ if(!next.group||raw.started!==true||!raw.answers||typeof raw.answers!=='object'||Array.isArray(raw.answers))throw Error('La copia no contiene una inscripción iniciada.');
+ if(JSON.stringify(raw.group)!==JSON.stringify(next.group)||JSON.stringify(raw.answers)!==JSON.stringify(next.answers))throw Error('Las respuestas o la inscripción no se conservan íntegramente.');
+ if(next.answers[recap.id]&&!recapUnlocked(next.answers))throw Error('La recapitulación no corresponde al progreso.');
+ return {...next,generation:crypto.randomUUID()};
+}
+document.querySelector('#recovery-form').onsubmit=async e=>{
+ e.preventDefault();if(recoveryBusy)return;
+ const output=document.querySelector('#recovery-status'),button=document.querySelector('#recovery-action'),passwordInput=document.querySelector('#recovery-password'),confirmInput=document.querySelector('#recovery-confirm'),password=passwordInput.value,confirmation=confirmInput.value,file=document.querySelector('#recovery-file').files[0];
+ passwordInput.value='';confirmInput.value='';recoveryBusy=true;button.disabled=true;output.textContent='Procesando copia…';
+ try{
+  if(recoveryMode==='backup'){
+   if(password!==confirmation)throw Error('Las contraseñas no coinciden.');
+   await writeQueue;
+   if(!state.group||!started||bankVersion!=='current')throw Error('No hay una inscripción del cuestionario vigente.');
+   const payload={kind:'VE-student-recovery-v1',fingerprint:competition.fingerprint,state:normalizedState(state)};
+   validatedRecovery(payload);
+   const sealed=await VE_VAULT.create(payload,password);
+   const url=URL.createObjectURL(new Blob([sealed.raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-progreso-cifrado.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   output.textContent='Descarga solicitada. Comprueba que tienes el archivo guardado fuera de este dispositivo.';
+  }else{
+   if(!file||file.size>500000)throw Error('Selecciona una copia válida de hasta 500 KB.');
+   const next=validatedRecovery((await VE_VAULT.open(await file.text(),password)).session);
+   if(!confirm('¿Restaurar esta inscripción y sus respuestas en este dispositivo? Confírmalo con el profesor.')){output.textContent='Restauración cancelada.';return;}
+   await writeQueue;
+   const commit=()=>{
+    if(state.group||Object.keys(answers).length||memoryOnly)throw Error('Ya hay progreso en este dispositivo.');
+    const saved=JSON.parse(localStorage.getItem(key)||'{}');
+    if(saved.group||Object.keys(saved.answers||{}).length)throw Error('Ya hay una inscripción o respuestas guardadas. No se sobrescribirán.');
+    localStorage.setItem(key,JSON.stringify(next));
+   };
+   if(navigator.locks?.request)await navigator.locks.request(key,commit);else commit();
+   location.reload();
+  }
+ }catch(error){output.textContent=error.message||'No se pudo procesar la copia.';}
+ finally{recoveryBusy=false;button.disabled=false;}
+};
+document.addEventListener('click',e=>{
+ if(e.target.closest('#restore-progress'))openRecovery('restore');
+ if(e.target.closest('#backup-progress'))openRecovery('backup');
+});
 const photoViewer=document.querySelector('#photo-viewer'),photoFull=document.querySelector('#photo-full'),photoScroll=document.querySelector('#photo-scroll');
 let photoScale=1,photoTrigger=null;
 function setPhotoScale(value){

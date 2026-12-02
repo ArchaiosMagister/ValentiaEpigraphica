@@ -139,6 +139,8 @@ async function origin(){
   assert.match(await t.locator('#presentation-content').textContent(),/31\/31/);
   assert.equal(await t.locator('#presentation-content [data-mode=group] .rank-card').count(),1);
   assert.equal(await t.locator('#presentation-content [data-mode=individual] .rank-card').count(),4);
+  assert.equal(await t.locator('#presentation-content [data-mode=individual] .visual-podium .rank-card').count(),3);
+  assert.equal(await t.locator('#presentation-content [data-mode=individual] .accessit').count(),1);
   assert.doesNotMatch(await t.locator('#presentation-content').textContent(),/QuintoOculto/);
   assert.ok(await s.evaluate(()=>!!navigator.serviceWorker.controller));
   await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));

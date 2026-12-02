@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const key = 'valentia-epigraphica-v1';
 const engine = process.env.VE_BROWSER || 'chromium';
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
-let release = '1.0-rc31-fotografias-y-actualizacion';
+let release = '1.0-rc32-recuperacion-y-podio';
 let failPhoto = false;
 const server = http.createServer(async (req, res) => {
   try {
@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
     const file = path.resolve(root, relative);
     if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     let data = await fs.readFile(file);
-    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc31-fotografias-y-actualizacion';", "const release = '" + release + "';");
+    if (relative === 'sw.js') data = data.toString().replace("const release = '1.0-rc32-recuperacion-y-podio';", "const release = '" + release + "';");
     res.writeHead(200, {'Content-Type':types[path.extname(file)] || 'application/octet-stream','Cache-Control':'no-store'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
@@ -126,17 +126,39 @@ async function read(page) { return page.evaluate(key => JSON.parse(localStorage.
     await a.evaluate(() => window.dispatchEvent(new Event('online')));
     await ready(a);
     // Update with a waiting worker, retaining the progress across activation.
-    release = '1.0-rc31-fotografias-y-actualizacion-fixture-update';
+    release = '1.0-rc32-recuperacion-y-podio-fixture-update';
     await a.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await wait(a, async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
     await b.close(); await a.close();
     const next = await context.newPage();
     await next.goto(base); await ready(next);
     await wait(next, async () => (await caches.keys()).some(k => k.endsWith('fixture-update')) &&
-      !(await caches.keys()).some(k => k.endsWith('1.0-rc31-fotografias-y-actualizacion')));
+      !(await caches.keys()).some(k => k.endsWith('1.0-rc32-recuperacion-y-podio')));
     await next.locator('nav [data-tab=results]').click();
     await wait(next, () => document.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') === '1' && !document.querySelector('.score'));
     await context.close();
+    const recoverySource=await browser.newContext(),source=await recoverySource.newPage();
+    await source.goto(base);await ready(source);await start(source);await grade(source,1);
+    await source.locator('nav [data-tab=results]').click();
+    await source.locator('summary').filter({hasText:'Copia de emergencia'}).click();await source.locator('#backup-progress').click();
+    await source.locator('#recovery-password').fill('Emergencia-prueba-2026!');
+    await source.locator('#recovery-confirm').fill('Emergencia-prueba-2026!');
+    const downloadPromise=source.waitForEvent('download');await source.locator('#recovery-action').click();
+    const download=await downloadPromise,downloadPath=await download.path(),cipher=await fs.readFile(downloadPath);
+    assert.ok(!cipher.toString().includes('Manuel'));
+    const expected=await read(source);
+    const recoveryTarget=await browser.newContext(),target=await recoveryTarget.newPage();await target.goto(base);await ready(target);
+    await target.locator('summary').filter({hasText:'Incidencia con otro dispositivo'}).click();
+    await target.locator('#restore-progress').click();
+    await target.locator('#recovery-file').setInputFiles({name:'progreso.json',mimeType:'application/json',buffer:cipher});
+    await target.locator('#recovery-password').fill('Emergencia-prueba-2026!');
+    target.on('dialog',d=>d.accept());await target.locator('#recovery-action').click();
+    await target.getByRole('heading',{name:'Itinerario'}).waitFor();
+    const restored=await read(target);assert.deepEqual(restored.group,expected.group);assert.deepEqual(restored.answers,expected.answers);
+    assert.notEqual(restored.generation,expected.generation);
+    await target.locator('nav [data-tab=list]').click();await target.locator('.list-item[data-open="1"]').click();
+    assert.ok(await target.locator('#check').isDisabled());
+    await recoverySource.close();await recoveryTarget.close();
     // A new installation with an unavailable asset must never claim offline readiness.
     failPhoto = true;
     const broken = await browser.newContext({colorScheme:'light'});

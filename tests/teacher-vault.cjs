@@ -13,6 +13,10 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  try{
   const context=await browser.newContext(),p=await context.newPage();
   await p.goto(base);
+  await p.locator('#start-demo').click();await p.locator('#demo-dialog').waitFor({state:'visible'});
+  for(let i=0;i<7;i++)await p.locator('#demo-next').click();
+  await p.locator('#demo-dialog').waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>localStorage.getItem('ve-teacher-vault-v1')),null);
   await p.locator('#show-access-qr').click();
   assert.ok(await p.locator('#access-qr-dialog').isVisible());
   const decoded=await p.evaluate(async()=>{
