@@ -28,3 +28,6 @@ El registro puede corregirse en el dispositivo del grupo antes de comenzar; si y
 
 ## Modalidades de participación
 Antes de inscribirse, el alumnado elige modalidad individual (un nombre) o en grupo (2–6 nombres). Los mismos QR y las mismas preguntas sirven para ambas; se deduce la modalidad del número de nombres, sin romper los datos previos. El área docente admite ambas en la misma jornada, pero separa sus rankings de participantes y medias por instituto. En el registro manual, la cantidad de nombres determina la modalidad. Si coinciden nombres, añadir una inicial distintiva y confirmar presencialmente. No se puede cambiar de modalidad una vez iniciado el recorrido.
+
+## Distinciones individuales y preparación
+La clasificación individual muestra como máximo cuatro nombres (tres primeros puestos y cuarto accésit); en caso de empate, no se divide un bloque de alumnos empatados que atraviese el límite. Las puntuaciones restantes permanecen en la copia cifrada y cuentan para la media del centro. El mapa colorea las zonas según el progreso y conduce a la primera ficha pendiente de cada zona. Tras entregar una ficha se ofrece continuar con la primera pendiente o la recapitulación. El panel docente avisa si los datos cambiaron desde la última solicitud de descarga cifrada; no puede comprobar si el navegador guardó efectivamente el fichero.

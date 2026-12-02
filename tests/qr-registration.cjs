@@ -81,8 +81,17 @@ async function origin(){
   assert.match(await t.locator('#registration-preview').textContent(),/Individual.*Lucía/);
   await t.locator('#accept-registration').click();
   await t.locator('#dash-registered').filter({hasText:'2'}).waitFor();
-  await t.locator('#seal-roster').click();await t.getByText('Registro cerrado',{exact:true}).waitFor();
+  await t.locator('#backup-status[data-state=pending]').waitFor();
+  await t.locator('#dashboard-backup').click();await t.locator('#backup-status[data-state=current]').waitFor();
+  await t.locator('#seal-roster').click();await t.getByText('Registro cerrado',{exact:true}).waitFor();await t.locator('#backup-status[data-state=pending]').waitFor();
   await s.locator('#confirm-registration').click();await s.getByRole('heading',{name:'Itinerario'}).waitFor();
+  assert.equal(await s.locator('.map-zone[data-state=pending]').count(),4);
+  await s.locator('.map-zone[data-zone="1"] .dot').click();
+  await s.locator('#quiz').waitFor();
+  await s.evaluate(()=>{const x=VE_DATA.items[0];for(const [i,q] of x.questions.entries())document.querySelector('input[name=q'+i+'][value="'+q.correct+'"]').click();document.querySelector('#check').click();});
+  await s.locator('#next-pending').filter({hasText:'Siguiente pendiente · II'}).waitFor();
+  await s.locator('#next-pending').click();await s.locator('#completion-status').filter({hasText:'II ·'}).waitFor();
+  await s.locator('nav [data-tab=route]').click();await s.locator('.map-zone[data-zone="1"][data-state=complete]').waitFor();
   const result=await s.evaluate(()=>{
    const group=JSON.parse(localStorage.getItem('valentia-epigraphica-v1')).group;
    return VE_COMP.encode(group,Object.fromEntries([...VE_DATA.items,VE_DATA.recap].map(x=>[x.id,{first:x.questions.map(q=>q.correct)}])));

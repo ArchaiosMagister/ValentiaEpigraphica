@@ -228,7 +228,8 @@ function inscriptionPhotos(item) {
       : '',
   };
 }
-function map(){const dots=zones.map(z=>{const [x,y]=xy(z.lat,z.lon);return `<g><circle class="dot" cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y+4}" text-anchor="middle">${z.zone}</text></g>`}).join('');let user='';if(position){const [x,y]=xy(position.latitude,position.longitude);if(x>=0&&x<=mapWidth&&y>=0&&y<=350)user=`<circle class="accuracy" cx="${x}" cy="${y}" r="${Math.min(200,position.accuracy/111195*scale)}"/><circle class="user" cx="${x}" cy="${y}" r="6"/>`;}return `<svg class="map" viewBox="0 0 ${mapWidth} 350" role="img" aria-label="Callejero del itinerario con cuatro zonas numeradas y el norte arriba">${mapBase}${dots}${user}<path d="M233 35 L233 16 M229 22 L233 16 L237 22" fill="none" stroke="currentColor" stroke-width="2"/><text x="233" y="12" text-anchor="middle" style="fill:currentColor">N</text></svg>`}
+function zoneProgress(z){const list=items.filter(x=>x.zone===z.zone),done=list.filter(complete).length;const begun=list.some(x=>answers[x.id]?.draft?.some(Number.isInteger));return {list,done,total:list.length,state:consulting?'consult':done===list.length?'complete':done||begun?'started':'pending'};}
+function map(){const dots=zones.map(z=>{const [x,y]=xy(z.lat,z.lon),p=zoneProgress(z);return `<g class="map-zone" data-zone="${z.zone}" data-state="${p.state}"><title>${esc(z.street)}${consulting?'':': '+p.done+' de '+p.total+' completadas'}</title><circle class="dot" cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y+4}" text-anchor="middle">${z.zone}</text>${!consulting&&p.state==='complete'?`<text class="map-tick" x="${x+15}" y="${y-12}">✓</text>`:''}</g>`}).join('');let user='';if(position){const [x,y]=xy(position.latitude,position.longitude);if(x>=0&&x<=mapWidth&&y>=0&&y<=350)user=`<circle class="accuracy" cx="${x}" cy="${y}" r="${Math.min(200,position.accuracy/111195*scale)}"/><circle class="user" cx="${x}" cy="${y}" r="6"/>`;}return `<svg class="map" viewBox="0 0 ${mapWidth} 350" role="img" aria-label="Callejero del itinerario con cuatro zonas numeradas y el norte arriba">${mapBase}${dots}${user}<path d="M233 35 L233 16 M229 22 L233 16 L237 22" fill="none" stroke="currentColor" stroke-width="2"/><text x="233" y="12" text-anchor="middle" style="fill:currentColor">N</text></svg>`}
 function progress(){return `<div class="row"><span>Inscripciones completadas</span><strong>${count()}/8</strong></div><div class="progress" role="progressbar" aria-label="Inscripciones completadas" aria-valuenow="${count()}" aria-valuemin="0" aria-valuemax="8"><span style="width:${count()/8*100}%"></span></div>`}
 function inscriptionTypes(open = false) {
   return `<details class="inscription-types" ${open ? 'open' : ''}>
@@ -300,9 +301,9 @@ function renderRoute() {
       ${inscriptionTypes()}
       <h3>Mapa del recorrido</h3>
       <div id="map">${map()}</div>
-      <p class="muted">${mapCaption} El punto azul indica tu posición dentro del plano.</p>
+      <p class="muted">${mapCaption} El punto azul indica tu posición dentro del plano.</p>${consulting?'':'<p class="map-legend"><span>○ Pendiente</span><span>◐ Iniciada</span><span>✓ Completada</span></p>'}
       ${gpsPanel()}
-      ${zones.map(z => `<div class="zone"><button data-open="${z.id}"><strong>${z.zone}. ${esc(z.street)}</strong><br><small>${z.zone === 4 ? 'IV–VIII · 5 inscripciones' : z.roman + ' · 1 inscripción'}</small></button><small data-distance="${z.id}">${proximity(z)}</small></div>`).join('')}
+      ${zones.map(z => {const p=zoneProgress(z),target=consulting?z:p.list.find(x=>!complete(x))||z;return `<div class="zone"><button data-open="${target.id}" data-zone="${z.zone}"><strong>${z.zone}. ${esc(z.street)}</strong><br><small>${z.zone === 4 ? 'IV–VIII · 5 inscripciones' : z.roman + ' · 1 inscripción'}${consulting?'':' · '+p.done+'/'+p.total+' completadas'}</small></button><small data-distance="${z.id}">${proximity(z)}</small></div>`;}).join('')}
       <p class="note">El GPS indica la proximidad a la plaza. En la fachada, consulta la ubicación de cada ficha.</p>
     </div>`;
 }
@@ -329,7 +330,7 @@ function quizMarkup(x) {
   const draft = answers[x.id]?.draft || [];
   return `<form class="card" id="quiz"><h3>${x.id === recap.id ? "Preguntas de recapitulación" : "Actividades"}</h3>${x.questions.map((q,i)=>`<fieldset class="question"><legend>${i+1}. ${formatLatinTerms(q.text)}</legend>${competition.optionOrder(state.group.code,x.id,i,q.options.length).map(j=>`<label class="option"><input type="radio" name="q${i}" value="${j}" ${draft[i]===j?'checked':''} ${complete(x)?'disabled':''}><span>${esc(q.options[j])}</span></label>`).join('')}<p class="feedback" hidden></p></fieldset>`).join('')}<button class="primary wide" id="check" type="submit" ${!complete(x)&&x.questions.every((q,i)=>Number.isInteger(draft[i]))?'':'disabled'}>${complete(x)?'Respuestas enviadas':'Enviar respuestas'}</button><p class="done quiz-result" role="status"></p></form>`;
 }
-function renderDetail(){const x=item(selected);const {closeup,setting}=inscriptionPhotos(x);main.innerHTML=`<button class="back" data-go="list">‹ Todas las inscripciones</button><p class="muted" id="completion-status">${x.roman} · ${consulting?'Consulta':complete(x) ? "Actividad completada" : "Actividad pendiente"}</p><h2>${esc(x.title)}</h2><p class="muted">${esc(x.street)} · ${esc(x.date)}</p><div class="card"><div class="row"><strong data-distance="${x.id}">${proximity(x)}</strong><button id="gps" aria-pressed="${watch !== null}">${watch!==null?'Desactivar GPS':'Activar GPS'}</button></div><p id="gps-status" class="muted" role="status">${esc(gpsMessage)}</p><p class="muted">${esc(x.locationHint)}</p><p><a href="${esc(x.streetView)}" target="_blank" rel="noopener noreferrer">Ver la fachada en Street View</a></p><div class="inscription-display inscription-display--${esc(x.frame)}">${closeup}${transcription(x)}</div><details class="inscription-translation"><summary>Traducción</summary><p>${esc(x.translation)}</p></details><details><summary>Contexto histórico</summary><p>${formatLatinTerms(x.context)}</p></details>${setting}</div>${consulting?'':quizMarkup(x)}<div class="actions">${x.id>1?`<button data-open="${x.id-1}">‹ Anterior</button>`:''}${x.id<8?`<button class="next-inscription" data-open="${x.id+1}">Siguiente inscripción · ${item(x.id+1).roman}</button>` :consulting?`<button data-go="list">Todas las inscripciones</button>`:`<button data-go="results">Ver resultados ›</button>`}</div>`;
+function renderDetail(){const x=item(selected);const {closeup,setting}=inscriptionPhotos(x);main.innerHTML=`<button class="back" data-go="list">‹ Todas las inscripciones</button><p class="muted" id="completion-status">${x.roman} · ${consulting?'Consulta':complete(x) ? "Actividad completada" : "Actividad pendiente"}</p><h2>${esc(x.title)}</h2><p class="muted">${esc(x.street)} · ${esc(x.date)}</p><div class="card"><div class="row"><strong data-distance="${x.id}">${proximity(x)}</strong><button id="gps" aria-pressed="${watch !== null}">${watch!==null?'Desactivar GPS':'Activar GPS'}</button></div><p id="gps-status" class="muted" role="status">${esc(gpsMessage)}</p><p class="muted">${esc(x.locationHint)}</p><p><a href="${esc(x.streetView)}" target="_blank" rel="noopener noreferrer">Ver la fachada en Street View</a></p><div class="inscription-display inscription-display--${esc(x.frame)}">${closeup}${transcription(x)}</div><details class="inscription-translation"><summary>Traducción</summary><p>${esc(x.translation)}</p></details><details><summary>Contexto histórico</summary><p>${formatLatinTerms(x.context)}</p></details>${setting}</div>${consulting?'':quizMarkup(x)+'<button id="next-pending" class="primary wide" type="button" hidden>Continuar recorrido</button>'}<div class="actions">${x.id>1?`<button data-open="${x.id-1}">‹ Anterior</button>`:''}${x.id<8?`<button class="next-inscription" data-open="${x.id+1}">Siguiente inscripción · ${item(x.id+1).roman}</button>` :consulting?`<button data-go="list">Todas las inscripciones</button>`:`<button data-go="results">Ver resultados ›</button>`}</div>`;
   if(!consulting)attachQuiz(x);
   const enlarge = document.querySelector('#enlarge-latin');
   const latin = document.querySelector('#latin-text');
@@ -377,6 +378,7 @@ function attachQuiz(x) {
       ? x.questions.filter((q, i) => q.correct === gradedAnswers[i]).length + '/' + x.questions.length + ' respuestas correctas'
       : submitted?'Respuestas guardadas. La corrección se mostrará al terminar todas las actividades.':'';
     nextButton?.classList.toggle('primary', submitted);
+    const pendingButton=main.querySelector('#next-pending');if(pendingButton){const next=items.find(a=>!complete(a));pendingButton.hidden=!submitted;pendingButton.textContent=next?'Siguiente pendiente · '+next.roman:complete(recap)?'Ver resultados':'Hacer recapitulación';}
   }
 
   function visibleAnswers() {
@@ -547,6 +549,7 @@ function startGPS() {
 }
 document.addEventListener('click', event => {
   if(event.target.closest('#copy-result,#copy-registration')){const isRegistration=!!event.target.closest('#copy-registration');const field=document.querySelector(isRegistration?'#registration-code':'#result-code'),message=document.querySelector(isRegistration?'#copy-registration-status':'#copy-status');if(!field)return;field.focus();field.select();if(navigator.clipboard?.writeText){navigator.clipboard.writeText(field.value).then(()=>{message.textContent='Código copiado.';}).catch(()=>{message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';});}else message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';return;}
+  const mapZone=event.target.closest('.map-zone');if(mapZone){main.querySelector('button[data-zone="'+mapZone.dataset.zone+'"]')?.click();return;}
   const b = event.target.closest('button');
   if (!b) return;
   if(b.id==='confirm-registration'&&state.group?.qr&&!started){b.disabled=true;void persist('start',next=>{if(next.group?.qr)next.started=true;});}
@@ -560,6 +563,7 @@ document.addEventListener('click', event => {
   else if (b.dataset.tab) void go(b.dataset.tab);
   else if (b.dataset.go) void go(b.dataset.go);
   else if (b.dataset.open) void go('detail', Number(b.dataset.open));
+  else if (b.id === 'next-pending'&&!consulting&&started){const next=items.find(x=>!complete(x));void (next?go('detail',next.id):go(complete(recap)?'results':'recap'));}
   else if (b.id === 'gps') startGPS();
   else if (b.id === 'theme') {
     void persist('theme', next => {

@@ -10,6 +10,14 @@ function clearRegistration(){
  pendingRegistration=null;$('registration-preview').textContent='';$('registration-confirmation').hidden=true;
 }
 const idleMs=5*60*1000;
+const backupMarkerKey='ve-teacher-last-backup-v1';
+function backupMarker(raw){try{const envelope=JSON.parse(raw);return envelope.salt+':'+envelope.iv;}catch{return null;}}
+function renderBackupStatus(){
+ const el=$('backup-status');if(!unlocked||!storedRaw){el.textContent='';return;}
+ let current=false;try{const marker=backupMarker(storedRaw);current=!!marker&&localStorage.getItem(backupMarkerKey)===marker;}catch{}
+ el.dataset.state=current?'current':'pending';
+ el.textContent=current?'Se solicitó descargar una copia cifrada de los datos actuales. Comprueba que se guardó.':'Hay datos sin copia cifrada solicitada. Guarda una copia antes de continuar o cerrar la jornada.';
+}
 function checkSession(raw){
  if(!raw||!Array.isArray(raw.roster)||!Array.isArray(raw.records)||typeof raw.sealed!=='boolean'||typeof raw.closed!=='boolean')throw Error('Copia inválida.');
  const roster=raw.roster.map(g=>{const v=C.group(g);if(!v)throw Error('Grupo inválido.');return v;});
@@ -43,7 +51,7 @@ function lock(){
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
  stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
- for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state'])$(id).textContent='';
+ for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state','backup-status'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
  loginStatus('Área bloqueada.');showLogin();
@@ -97,7 +105,7 @@ $('delete-vault').onclick=()=>{
  if(!confirm('¿Eliminar definitivamente el registro, los códigos y todos los resultados de este dispositivo? Las copias descargadas no se borrarán.')||!confirm('Esta acción no se puede deshacer. ¿Confirmas la eliminación?'))return;
  try{
   if(localStorage.getItem(key)!==storedRaw)throw Error('La sesión ha cambiado en otra pestaña.');
-  localStorage.removeItem(key);localStorage.removeItem('ve-teacher-results-v2');lock();loginStatus('Datos docentes eliminados.');
+  localStorage.removeItem(key);localStorage.removeItem('ve-teacher-results-v2');try{localStorage.removeItem(backupMarkerKey);}catch{}lock();loginStatus('Datos docentes eliminados.');
  }catch(e){status('No se pudieron eliminar: '+e.message);}
 };
 async function add(code){
@@ -165,6 +173,7 @@ function renderRoster(){
 }
 $('roster-search').oninput=renderRoster;$('roster-filter').onchange=renderRoster;
 function render(){
+ renderBackupStatus();
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');
@@ -189,15 +198,16 @@ function render(){
  $('completion-summary').textContent=(closed?'Clasificación definitiva. ':'Clasificación provisional. ')+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos.';
  $('scan').disabled=closed||loadFailed;$('scan-file').disabled=closed||loadFailed;$('add-code').disabled=closed||loadFailed;
  const sections=C.modeRanks(records,roster);
- function rankCards(groups){let rank=0;return groups.map((g,i)=>{
+ function rankCards(groups,mode){let rank=0;const individual=mode==='individual';const honours=individual?C.individualHonours(groups):{shown:groups,cutoffTie:false};return (honours.shown.map((g,i)=>{
   if(!i||g.score!==groups[i-1].score)rank=i+1;
-  const medal=rank<=3?' medal-'+rank:'';
+  const accessit=individual&&rank===4;
+  const medal=rank<=3?' medal-'+rank:accessit?' accessit':'';
   const trophy=rank<=3?'<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 3h16v3h5v4c0 5-3 8-8 9-1 2-2 3-3 4v3h6v3H8v-3h6v-3c-1-1-2-2-3-4-5-1-8-4-8-9V6h5zm0 6H6v1c0 3 1 4 4 6L8 9zm16 0-2 7c3-2 4-3 4-6V9z"/></svg>':'';
-  return '<article class="rank-card'+medal+'" data-rank="'+rank+'"><div class="rank-place" aria-label="Puesto '+rank+'">'+trophy+'<span>'+rank+'º</span></div><div class="rank-main"><strong>'+g.names.map(esc).join(', ')+'</strong><small>'+esc(C.schools[g.school])+'</small><div class="rank-meter" aria-hidden="true"><span style="width:'+100*g.score/C.total+'%"></span></div></div><div class="rank-score"><strong>'+g.score+'/'+C.total+'</strong><small>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(100*g.score/C.total)+' %</small></div></article>';
- }).join('')||'<p>Todavía no se han recibido resultados.</p>';}
+  return '<article class="rank-card'+medal+'" data-rank="'+rank+'"><div class="rank-place" aria-label="Puesto '+rank+'">'+trophy+'<span>'+ (accessit?'Accésit':rank+'º')+'</span></div><div class="rank-main"><strong>'+g.names.map(esc).join(', ')+'</strong><small>'+esc(C.schools[g.school])+'</small><div class="rank-meter" aria-hidden="true"><span style="width:'+100*g.score/C.total+'%"></span></div></div><div class="rank-score"><strong>'+g.score+'/'+C.total+'</strong><small>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(100*g.score/C.total)+' %</small></div></article>';
+ }).join('')+(honours.cutoffTie?'<p class="muted">Hay un empate que supera el límite de cuatro distinciones. No se publica ese bloque de nombres.</p>':''))||'<p>Todavía no se han recibido resultados.</p>';}
  function schoolCards(institutes,roster){let rank=0;return institutes.map((s,i)=>{if(s.count&&(!i||s.sum*institutes[i-1].count!==institutes[i-1].sum*s.count))rank=i+1;return '<div class="teacher-rank"><div><strong>'+(s.count?rank+'. ':'')+esc(s.name)+'</strong><small>'+s.count+' participaciones recibidas de '+roster.filter(g=>g.school===s.id).length+' · '+s.pupils+' alumnos</small></div><strong>'+(s.count?new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(s.sum/s.count/C.total*100)+' %':'Sin resultados')+'</strong></div>';}).join('');}
  const label=m=>m==='individual'?'Individual':'En grupo';
- $('groups').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+rankCards(s.groups)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
+ $('groups').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+rankCards(s.groups,s.mode)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
  $('schools').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+schoolCards(s.institutes,s.roster)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
 }
 $('add-code').onclick=()=>add($('scan-text').value);
@@ -250,8 +260,9 @@ $('scan-file').onchange=async e=>{
  finally{e.target.value='';}
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);
-function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();try{const marker=backupMarker(storedRaw);if(marker)localStorage.setItem(backupMarkerKey,marker);}catch{}renderBackupStatus();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=exportBackup;
+$('dashboard-backup').onclick=exportBackup;
 function hidePresentation(){
  $('ranking-presentation').hidden=true;document.body.classList.remove('presenting');
  if(unlocked)$('teacher-private').hidden=false;

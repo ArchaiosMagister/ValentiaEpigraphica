@@ -104,9 +104,19 @@ globalThis.VE_COMP=(()=>{
   return {groups,institutes};
  }
  const mode=g=>g.names.length===1?'individual':'group';
+ // A tied block is never split arbitrarily to award a distinction.
+ // If the block crosses the four-name limit, omit that block entirely.
+ function individualHonours(sorted){
+  const shown=[];let i=0;
+  while(i<sorted.length&&i<4){let end=i+1;while(end<sorted.length&&sorted[end].score===sorted[i].score)end++;
+   if(end>4)return {shown,cutoffTie:true};
+   shown.push(...sorted.slice(i,end));i=end;
+  }
+  return {shown,cutoffTie:false};
+ }
  function modeRanks(records,roster=records){
   if(new Set(records.map(x=>x.bank)).size>1)throw Error('La clasificación contiene cuestionarios distintos.');
   return ['group','individual'].filter(m=>roster.some(g=>mode(g)===m)||records.some(g=>mode(g)===m)).map(m=>({mode:m,roster:roster.filter(g=>mode(g)===m),...ranks(records.filter(g=>mode(g)===m))}));
  }
- return {schools,total,group,validate,encode,decode,ranks,mode,modeRanks,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
+ return {schools,total,group,validate,encode,decode,ranks,mode,modeRanks,individualHonours,codeFor,makeCode,namesKey,optionOrder,admit,encodeRegistration,decodeRegistration,admitRegistration,fingerprint};
 })();

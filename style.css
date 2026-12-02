@@ -509,3 +509,14 @@ body.presenting .storage-protection{display:none}
 @media print{.storage-protection{display:none!important}}
 
 #groups section[data-mode],#schools section[data-mode]{display:grid;gap:8px;min-width:0}#groups section[data-mode]+section,#schools section[data-mode]+section{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}#groups section h4,#schools section h4{margin:0;color:var(--accent)}
+
+.rank-card.accessit{border:2px solid var(--gold);background:var(--stone);--medal:var(--accent)}
+.rank-card.accessit .rank-place span{font-size:11px;overflow-wrap:anywhere;line-height:1.2}
+#backup-status{font-size:.875rem;padding:8px 10px;border-left:3px solid var(--gold);background:var(--stone);margin:10px 0}
+#backup-status[data-state=current]{border-color:var(--good);color:var(--good)}
+.map-zone{cursor:pointer}.map .map-zone[data-state=complete] .dot{fill:#34583a;stroke:#fff;stroke-width:2}.map .map-zone[data-state=complete] .dot+text{fill:#fff}
+.map .map-zone[data-state=started] .dot{fill:#947443;stroke:#fff;stroke-width:2}.map .map-zone[data-state=started] .dot+text{fill:#fff}
+.map .map-zone[data-state=pending] .dot{fill:var(--paper);stroke:var(--accent);stroke-width:2}.map .map-zone[data-state=pending] .dot+text{fill:var(--accent)}
+.map .map-tick{fill:var(--good);font-weight:800;font-size:16px;paint-order:stroke;stroke:var(--paper);stroke-width:2}
+.map-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.8rem;color:var(--muted)}
+#next-pending[hidden]{display:none!important}#next-pending{margin:0 0 10px}

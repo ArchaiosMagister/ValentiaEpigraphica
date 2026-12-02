@@ -39,3 +39,11 @@ assert.deepEqual(categories.map(s=>s.mode),['group','individual']);
 assert.deepEqual(categories.map(s=>s.groups.length),[1,1]);
 assert.deepEqual(categories.map(s=>s.institutes.find(i=>i.id==='veles').count),[1,1]);
 console.log('Modalidades individual y grupo, QR compatibles y clasificaciones separadas OK');
+
+const order=[31,30,29,28,27,26].map((score,i)=>({score,names:['Alumno '+i]}));
+assert.deepEqual(C.individualHonours(order).shown,order.slice(0,4));
+assert.equal(C.individualHonours(order).cutoffTie,false);
+const tied=order.map((x,i)=>i===4?{...x,score:28}:x);
+assert.deepEqual(C.individualHonours(tied).shown,tied.slice(0,3));
+assert.equal(C.individualHonours(tied).cutoffTie,true);
+assert.equal(C.individualHonours(Array(5).fill(order[0])).shown.length,0);
