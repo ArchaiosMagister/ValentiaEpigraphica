@@ -2,11 +2,11 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc27-almacenamiento-persistente';
+const release = '1.0-rc34-auditoria-qr';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([
-  'index.html', 'style.css', 'data.js', 'map.js', 'app.js', 'storage-protection.js',
+  'index.html', 'style.css', 'data.js', 'map.js', 'app.js', 'storage-protection.js', 'device-preparation.js',
   'competition.js', 'teacher.html', 'teacher.js', 'vault.js', 'vendor/qrcode.js', 'vendor/jsQR.js',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'fonts/cinzel-600.woff2',
@@ -69,9 +69,9 @@ self.addEventListener('message', event => {
   if (event.data?.type !== 'VERIFY_OFFLINE' || !event.ports[0]) return;
   const port = event.ports[0];
   event.waitUntil(verifyAssets().then(complete => {
-    port.postMessage({ complete });
+    port.postMessage({ complete, release });
   }).catch(() => {
-    port.postMessage({ complete: false });
+    port.postMessage({ complete: false, release });
   }));
 });
 

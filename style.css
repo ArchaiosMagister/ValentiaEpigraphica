@@ -507,3 +507,64 @@ body.presenting .access-qr-tools{display:none}
 #teacher-main .storage-protection{padding:0;margin:0 0 14px}
 body.presenting .storage-protection{display:none}
 @media print{.storage-protection{display:none!important}}
+
+#groups section[data-mode],#schools section[data-mode]{display:grid;gap:8px;min-width:0}#groups section[data-mode]+section,#schools section[data-mode]+section{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}#groups section h4,#schools section h4{margin:0;color:var(--accent)}
+
+.rank-card.accessit{border:2px solid var(--gold);background:var(--stone);--medal:var(--accent)}
+.rank-card.accessit .rank-place span{font-size:11px;overflow-wrap:anywhere;line-height:1.2}
+#backup-status{font-size:.875rem;padding:8px 10px;border-left:3px solid var(--gold);background:var(--stone);margin:10px 0}
+#backup-status[data-state=current]{border-color:var(--good);color:var(--good)}
+.map-zone{cursor:pointer}.map .map-zone[data-state=complete] .dot{fill:#34583a;stroke:#fff;stroke-width:2}.map .map-zone[data-state=complete] .dot+text{fill:#fff}
+.map .map-zone[data-state=started] .dot{fill:#947443;stroke:#fff;stroke-width:2}.map .map-zone[data-state=started] .dot+text{fill:#fff}
+.map .map-zone[data-state=pending] .dot{fill:var(--paper);stroke:var(--accent);stroke-width:2}.map .map-zone[data-state=pending] .dot+text{fill:var(--accent)}
+.map .map-tick{fill:var(--good);font-weight:800;font-size:16px;paint-order:stroke;stroke:var(--paper);stroke-width:2}
+.map-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.8rem;color:var(--muted)}
+#next-pending[hidden]{display:none!important}#next-pending{margin:0 0 10px}
+
+.map-zone text,.map-zone title{pointer-events:none}
+.device-preparation{max-width:708px;margin:8px auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+body:not(.presenting)>.device-preparation{width:calc(100% - 32px)}
+.device-preparation p{font-size:.875rem;margin:6px 0}
+#device-report p[data-state=ok]{color:var(--good)}#device-report p[data-state=bad]{color:var(--bad)}
+#teacher-main .device-preparation{margin:0 0 14px}
+body.presenting .device-preparation{display:none}
+@media print{.device-preparation{display:none!important}}
+.stat-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.875rem}
+.stat-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat-track{grid-column:1/-1;background:var(--stone);height:6px;border-radius:4px;overflow:hidden}.stat-track span{height:100%;display:block;background:var(--accent)}
+#learning-panel details{margin:8px 0}
+
+#photo-viewer{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(920px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:hidden}
+#photo-viewer[open]{display:flex;flex-direction:column}
+#photo-viewer::backdrop{background:rgba(15,10,7,.82)}
+#close-photo{min-width:44px;font-size:24px;padding:4px}
+.photo-zoom-tools{display:flex;gap:12px;align-items:center;justify-content:center;padding:8px;flex-shrink:0}
+.photo-zoom-tools button{min-width:44px;min-height:44px;font-size:22px}
+#photo-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;background:var(--stone)}
+#photo-full{display:block;width:100%;max-width:none;height:auto}
+.photo-tip{font-size:.875rem;padding:8px 12px;margin:0}
+#update-tools{margin-top:12px}#update-tools[hidden]{display:none!important}
+
+#recovery-dialog,#demo-dialog{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(600px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}
+#recovery-dialog::backdrop,#demo-dialog::backdrop{background:rgba(15,10,7,.8)}
+#close-recovery,#close-demo{min-width:44px;font-size:24px;padding:4px}
+.demo-entry{margin-bottom:10px}.demo-banner{background:var(--stone);border-left:3px solid var(--accent);padding:10px;font-weight:700}
+#demo-stage{font-weight:700}#demo-content{padding:0 0 16px}
+body.presenting .demo-entry{display:none}
+.visual-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;margin:12px 0}
+.podium-column{display:grid;gap:5px;min-width:0}.podium-column[data-place="1"]{grid-column:2;grid-row:1}.podium-column[data-place="2"]{grid-column:1;grid-row:1}.podium-column[data-place="3"]{grid-column:3;grid-row:1}
+.podium-column .rank-card{display:flex;flex-direction:column;text-align:center;padding:8px;gap:5px}.podium-column .rank-score{text-align:center}.podium-column .rank-main{width:100%}.podium-column .rank-meter{display:none}
+.podium-base{display:grid;place-items:center;color:#fff;font-size:26px;font-weight:700;border-radius:6px 6px 0 0;background:#947443;min-height:44px}
+.podium-column[data-place="1"] .podium-base{height:110px;background:#926716}
+.podium-column[data-place="2"] .podium-base{height:76px;background:#606d7a}
+.podium-column[data-place="3"] .podium-base{height:54px;background:#95572e}
+@media(max-width:480px){.visual-podium{display:flex;flex-direction:column;align-items:stretch}.podium-column .rank-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;text-align:left}.podium-column .rank-score{text-align:right}.podium-base{display:none}}
+@media print{.demo-entry{display:none!important}.visual-podium{break-inside:avoid}}
+
+/* Audit: presentation-only printing and readable controls in small viewports. */
+@media print{body:has(#teacher-main) #teacher-main>:not(#ranking-presentation){display:none!important}body:has(#teacher-main) #ranking-presentation[hidden]{display:none!important}body:has(#teacher-main) .presentation-actions{display:none!important}}
+#device-report,#recovery-status,#update-status,#camera-check-status{overflow-wrap:anywhere}
+#photo-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Keep QR modules sharp and independent of theme. */
+.result-qr,#student-access-qr{color-scheme:light;forced-color-adjust:none;background:#fff}.result-qr svg,#student-access-qr svg{shape-rendering:crispEdges;aspect-ratio:1}

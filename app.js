@@ -105,7 +105,7 @@ function adopt(next) {
   if (reset) {
     consulting=false;
     stopGPS();
-    tab = 'welcome';
+    tab = next.group&&next.started?'route':'welcome';
     selected = null;
   } else if (tab === 'recap' && !recapUnlocked()) {
     tab = 'results';
@@ -228,7 +228,8 @@ function inscriptionPhotos(item) {
       : '',
   };
 }
-function map(){const dots=zones.map(z=>{const [x,y]=xy(z.lat,z.lon);return `<g><circle class="dot" cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y+4}" text-anchor="middle">${z.zone}</text></g>`}).join('');let user='';if(position){const [x,y]=xy(position.latitude,position.longitude);if(x>=0&&x<=mapWidth&&y>=0&&y<=350)user=`<circle class="accuracy" cx="${x}" cy="${y}" r="${Math.min(200,position.accuracy/111195*scale)}"/><circle class="user" cx="${x}" cy="${y}" r="6"/>`;}return `<svg class="map" viewBox="0 0 ${mapWidth} 350" role="img" aria-label="Callejero del itinerario con cuatro zonas numeradas y el norte arriba">${mapBase}${dots}${user}<path d="M233 35 L233 16 M229 22 L233 16 L237 22" fill="none" stroke="currentColor" stroke-width="2"/><text x="233" y="12" text-anchor="middle" style="fill:currentColor">N</text></svg>`}
+function zoneProgress(z){const list=items.filter(x=>x.zone===z.zone),done=list.filter(complete).length;const begun=list.some(x=>answers[x.id]?.draft?.some(Number.isInteger));return {list,done,total:list.length,state:consulting?'consult':done===list.length?'complete':done||begun?'started':'pending'};}
+function map(){const dots=zones.map(z=>{const [x,y]=xy(z.lat,z.lon),p=zoneProgress(z);return `<g class="map-zone" data-zone="${z.zone}" data-state="${p.state}"><title>${esc(z.street)}${consulting?'':': '+p.done+' de '+p.total+' completadas'}</title><circle class="dot" cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y+4}" text-anchor="middle">${z.zone}</text>${!consulting&&p.state==='complete'?`<text class="map-tick" x="${x+15}" y="${y-12}">✓</text>`:''}</g>`}).join('');let user='';if(position){const [x,y]=xy(position.latitude,position.longitude);if(x>=0&&x<=mapWidth&&y>=0&&y<=350)user=`<circle class="accuracy" cx="${x}" cy="${y}" r="${Math.min(200,position.accuracy/111195*scale)}"/><circle class="user" cx="${x}" cy="${y}" r="6"/>`;}return `<svg class="map" viewBox="0 0 ${mapWidth} 350" role="img" aria-label="Callejero del itinerario con cuatro zonas numeradas y el norte arriba">${mapBase}${dots}${user}<path d="M233 35 L233 16 M229 22 L233 16 L237 22" fill="none" stroke="currentColor" stroke-width="2"/><text x="233" y="12" text-anchor="middle" style="fill:currentColor">N</text></svg>`}
 function progress(){return `<div class="row"><span>Inscripciones completadas</span><strong>${count()}/8</strong></div><div class="progress" role="progressbar" aria-label="Inscripciones completadas" aria-valuenow="${count()}" aria-valuemin="0" aria-valuemax="8"><span style="width:${count()/8*100}%"></span></div>`}
 function inscriptionTypes(open = false) {
   return `<details class="inscription-types" ${open ? 'open' : ''}>
@@ -244,7 +245,7 @@ function inscriptionTypes(open = false) {
 function registrationCard(){
  const g=state.group,code=competition.encodeRegistration(g),qr=qrcode(0,'M');
  qr.addData(code);qr.make();
- return '<div class="card registration-card"><h2>QR de inscripción</h2><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p><p>Enseñad este QR al profesor para que registre vuestro grupo. Esperad su confirmación antes de empezar.</p><div class="result-qr" id="registration-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p class="muted">Identificador: '+esc(g.code)+'</p><details><summary>Si la cámara no lee el QR</summary><textarea readonly id="registration-code" aria-label="Código de inscripción de respaldo">'+esc(code)+'</textarea><p class="muted">El profesor puede importar una foto del QR o este código completo.</p><button id="copy-registration" type="button" class="wide">Copiar código de inscripción</button><p id="copy-registration-status" role="status"></p></details><div class="stack"><button class="primary wide" id="confirm-registration" type="button">El profesor ha confirmado · Empezar recorrido</button><button class="wide" id="edit-registration" type="button">Corregir datos del grupo</button></div></div>';
+ return '<div class="card registration-card"><h2>QR de inscripción</h2><p class="muted">'+(competition.mode(g)==='individual'?'Modalidad individual':'Modalidad en grupo')+'</p><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p><p>Muestra este QR al profesor para confirmar la inscripción. Espera su confirmación antes de empezar.</p><div class="result-qr" id="registration-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p class="muted">Identificador: '+esc(g.code)+'</p><details><summary>Si la cámara no lee el QR</summary><textarea readonly id="registration-code" aria-label="Código de inscripción de respaldo">'+esc(code)+'</textarea><p class="muted">El profesor puede importar una foto del QR o este código completo.</p><button id="copy-registration" type="button" class="wide">Copiar código de inscripción</button><p id="copy-registration-status" role="status"></p></details><div class="stack"><button class="primary wide" id="confirm-registration" type="button">El profesor ha confirmado · Empezar recorrido</button><button class="wide" id="edit-registration" type="button">Corregir datos de inscripción</button></div></div>';
 }
 function renderWelcome() {
   if(state.group&&!started&&state.group.qr){main.innerHTML=registrationCard();return;}
@@ -261,15 +262,18 @@ function renderWelcome() {
       <p>Recorre el centro de Valencia, lee cada inscripción en su lugar y responde tres o cuatro preguntas breves. Al terminar las ocho fichas, podrás realizar una recapitulación final.</p>
       <div class="welcome-facts"><div><strong aria-hidden="true">VIII</strong><span>8 inscripciones</span></div><div><strong aria-hidden="true">IV</strong><span>4 localizaciones</span></div></div>
       <form id="group-form" class="group-form">
-<h3>Registro del grupo</h3><label for="group-school">Instituto</label><select id="group-school" required><option value="">Selecciona tu instituto</option>${Object.entries(competition.schools).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('')}</select>
-<label for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila. Se guardarán en este dispositivo y en el del profesor al escanear el QR. Introducidlos una sola vez. La corrección y la puntuación solo se mostrarán al finalizar.</p><label for="group-code" class="muted">Código del profesor (solo para registro manual alternativo)</label><input id="group-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dejadlo vacío para usar el QR">
+<h3>Inscripción</h3><label for="participation-mode">Modalidad de participación</label><select id="participation-mode"><option value="group">En grupo (2–6 alumnos)</option><option value="individual">Individual (1 alumno)</option></select><label for="group-school">Instituto</label><select id="group-school" required><option value="">Selecciona tu instituto</option>${Object.entries(competition.schools).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('')}</select>
+<label id="names-label" for="group-names">Nombres de los miembros (uno por línea, de 2 a 6)</label><textarea id="group-names" rows="4" required placeholder="Manuel&#10;Andrea&#10;Juan" maxlength="260"></textarea><p class="muted">Solo nombres de pila (añade una inicial si hay coincidencias). Se guardarán en este dispositivo y en el del profesor al escanear el QR. Introduce los datos una sola vez. La corrección y la puntuación solo se mostrarán al finalizar.</p><label for="group-code" class="muted">Código del profesor (solo para registro manual alternativo)</label><input id="group-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dejadlo vacío para usar el QR">
 ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registro no cuenta para la clasificación. Al comenzar se sustituirá por una actividad nueva.</p>' : ''}
 <p id="group-error" role="alert"></p><button class="primary wide" type="submit">Generar QR de inscripción</button></form>
       <div class="consult-entry"><p class="muted">¿Solo quieres leer las inscripciones y consultar el mapa?</p><button id="consult-start" class="wide" type="button">Consultar sin registrarse</button></div>
-      ${inscriptionTypes(true)}
+      <details class="consult-entry"><summary>Incidencia con otro dispositivo</summary><p class="muted">Si guardaste una copia cifrada del progreso, puedes recuperarla aquí con ayuda del profesor.</p><button id="restore-progress" type="button" class="wide">Restaurar copia de progreso</button></details>${inscriptionTypes(true)}
     </div>
   </section>`;
-  if(registrationDraft){main.querySelector('#group-school').value=registrationDraft.school;main.querySelector('#group-names').value=registrationDraft.names.join('\n');registrationDraft=null;}
+  const modeInput=main.querySelector('#participation-mode'),namesInput=main.querySelector('#group-names');
+  if(registrationDraft){main.querySelector('#group-school').value=registrationDraft.school;namesInput.value=registrationDraft.names.join('\n');modeInput.value=competition.mode(registrationDraft);registrationDraft=null;}
+  function modeLabel(){const individual=modeInput.value==='individual';main.querySelector('#names-label').textContent=individual?'Tu nombre':'Nombres de los miembros (uno por línea, de 2 a 6)';namesInput.rows=individual?1:4;namesInput.placeholder=individual?'Manuel':'Manuel\nAndrea\nJuan';main.querySelector('#group-error').textContent='';}
+  modeInput.addEventListener('change',modeLabel);modeLabel();
   const codeInput=main.querySelector('#group-code'),submit=main.querySelector('#group-form button');
   codeInput.addEventListener('input',()=>{submit.textContent=codeInput.value.trim()?'Empezar recorrido':'Generar QR de inscripción';});
   main.querySelector('#group-form').addEventListener('submit',event=>{
@@ -277,13 +281,14 @@ ${Object.keys(answers).length ? '<p class="note">El progreso anterior al registr
     const names=main.querySelector('#group-names').value.split(/\r?\n/).filter(n=>n.trim());
     const school=main.querySelector('#group-school').value,manual=codeInput.value.trim().toUpperCase();
     if(!Object.hasOwn(competition.schools,school)){main.querySelector('#group-error').textContent='Selecciona tu instituto.';return;}
+    if(modeInput.value==='individual'?names.length!==1:names.length<2||names.length>6){main.querySelector('#group-error').textContent=modeInput.value==='individual'?'Escribe un solo nombre.':'Escribe de dos a seis nombres, uno por línea.';return;}
     const g=competition.group({id:crypto.randomUUID(),names,school,code:manual||competition.makeCode(school),qr:!manual});
-    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (de dos a seis, máximo 40 caracteres).';return;}
+    if(!g){main.querySelector('#group-error').textContent='Comprueba el instituto, el código (si lo tienes) y los nombres (máximo 40 caracteres por nombre).';return;}
     submit.disabled=true;
-    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;});
+    void persist('start',next=>{if(next.group)return;next.group=g;next.answers={};next.started=!!manual;next.generation=crypto.randomUUID();});
   });
 }
-function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, registra tu grupo.</p><button id="consult-register" class="wide" type="button">Registrar grupo</button></div>';}
+function consultationBanner(){return '<div class="card consultation-banner"><strong>Modo consulta · sin registro</strong><p>Consulta el itinerario y las inscripciones. Para responder preguntas y participar en la clasificación, inscríbete.</p><button id="consult-register" class="wide" type="button">Registrarse</button></div>';}
 function renderRoute() {
   const next = items.find(x => !complete(x));
   main.innerHTML = `<h2>Itinerario</h2>
@@ -296,9 +301,9 @@ function renderRoute() {
       ${inscriptionTypes()}
       <h3>Mapa del recorrido</h3>
       <div id="map">${map()}</div>
-      <p class="muted">${mapCaption} El punto azul indica tu posición dentro del plano.</p>
+      <p class="muted">${mapCaption} El punto azul indica tu posición dentro del plano.</p>${consulting?'':'<p class="map-legend"><span>○ Pendiente</span><span>◐ Iniciada</span><span>✓ Completada</span></p>'}
       ${gpsPanel()}
-      ${zones.map(z => `<div class="zone"><button data-open="${z.id}"><strong>${z.zone}. ${esc(z.street)}</strong><br><small>${z.zone === 4 ? 'IV–VIII · 5 inscripciones' : z.roman + ' · 1 inscripción'}</small></button><small data-distance="${z.id}">${proximity(z)}</small></div>`).join('')}
+      ${zones.map(z => {const p=zoneProgress(z),target=consulting?z:p.list.find(x=>!complete(x))||z;return `<div class="zone"><button data-open="${target.id}" data-zone="${z.zone}"><strong>${z.zone}. ${esc(z.street)}</strong><br><small>${z.zone === 4 ? 'IV–VIII · 5 inscripciones' : z.roman + ' · 1 inscripción'}${consulting?'':' · '+p.done+'/'+p.total+' completadas'}</small></button><small data-distance="${z.id}">${proximity(z)}</small></div>`;}).join('')}
       <p class="note">El GPS indica la proximidad a la plaza. En la fachada, consulta la ubicación de cada ficha.</p>
     </div>`;
 }
@@ -325,7 +330,7 @@ function quizMarkup(x) {
   const draft = answers[x.id]?.draft || [];
   return `<form class="card" id="quiz"><h3>${x.id === recap.id ? "Preguntas de recapitulación" : "Actividades"}</h3>${x.questions.map((q,i)=>`<fieldset class="question"><legend>${i+1}. ${formatLatinTerms(q.text)}</legend>${competition.optionOrder(state.group.code,x.id,i,q.options.length).map(j=>`<label class="option"><input type="radio" name="q${i}" value="${j}" ${draft[i]===j?'checked':''} ${complete(x)?'disabled':''}><span>${esc(q.options[j])}</span></label>`).join('')}<p class="feedback" hidden></p></fieldset>`).join('')}<button class="primary wide" id="check" type="submit" ${!complete(x)&&x.questions.every((q,i)=>Number.isInteger(draft[i]))?'':'disabled'}>${complete(x)?'Respuestas enviadas':'Enviar respuestas'}</button><p class="done quiz-result" role="status"></p></form>`;
 }
-function renderDetail(){const x=item(selected);const {closeup,setting}=inscriptionPhotos(x);main.innerHTML=`<button class="back" data-go="list">‹ Todas las inscripciones</button><p class="muted" id="completion-status">${x.roman} · ${consulting?'Consulta':complete(x) ? "Actividad completada" : "Actividad pendiente"}</p><h2>${esc(x.title)}</h2><p class="muted">${esc(x.street)} · ${esc(x.date)}</p><div class="card"><div class="row"><strong data-distance="${x.id}">${proximity(x)}</strong><button id="gps" aria-pressed="${watch !== null}">${watch!==null?'Desactivar GPS':'Activar GPS'}</button></div><p id="gps-status" class="muted" role="status">${esc(gpsMessage)}</p><p class="muted">${esc(x.locationHint)}</p><p><a href="${esc(x.streetView)}" target="_blank" rel="noopener noreferrer">Ver la fachada en Street View</a></p><div class="inscription-display inscription-display--${esc(x.frame)}">${closeup}${transcription(x)}</div><details class="inscription-translation"><summary>Traducción</summary><p>${esc(x.translation)}</p></details><details><summary>Contexto histórico</summary><p>${formatLatinTerms(x.context)}</p></details>${setting}</div>${consulting?'':quizMarkup(x)}<div class="actions">${x.id>1?`<button data-open="${x.id-1}">‹ Anterior</button>`:''}${x.id<8?`<button class="next-inscription" data-open="${x.id+1}">Siguiente inscripción · ${item(x.id+1).roman}</button>` :consulting?`<button data-go="list">Todas las inscripciones</button>`:`<button data-go="results">Ver resultados ›</button>`}</div>`;
+function renderDetail(){const x=item(selected);const {closeup,setting}=inscriptionPhotos(x);main.innerHTML=`<button class="back" data-go="list">‹ Todas las inscripciones</button><p class="muted" id="completion-status">${x.roman} · ${consulting?'Consulta':complete(x) ? "Actividad completada" : "Actividad pendiente"}</p><h2>${esc(x.title)}</h2><p class="muted">${esc(x.street)} · ${esc(x.date)}</p><div class="card"><div class="row"><strong data-distance="${x.id}">${proximity(x)}</strong><button id="gps" aria-pressed="${watch !== null}">${watch!==null?'Desactivar GPS':'Activar GPS'}</button></div><p id="gps-status" class="muted" role="status">${esc(gpsMessage)}</p><p class="muted">${esc(x.locationHint)}</p><p><a href="${esc(x.streetView)}" target="_blank" rel="noopener noreferrer">Ver la fachada en Street View</a></p><div class="inscription-display inscription-display--${esc(x.frame)}">${closeup}${transcription(x)}</div><details class="inscription-translation"><summary>Traducción</summary><p>${esc(x.translation)}</p></details><details><summary>Contexto histórico</summary><p>${formatLatinTerms(x.context)}</p></details>${setting}</div>${consulting?'':quizMarkup(x)+'<button id="next-pending" class="primary wide" type="button" hidden>Continuar recorrido</button>'}<div class="actions">${x.id>1?`<button data-open="${x.id-1}">‹ Anterior</button>`:''}${x.id<8?`<button class="next-inscription" data-open="${x.id+1}">Siguiente inscripción · ${item(x.id+1).roman}</button>` :consulting?`<button data-go="list">Todas las inscripciones</button>`:`<button data-go="results">Ver resultados ›</button>`}</div>`;
   if(!consulting)attachQuiz(x);
   const enlarge = document.querySelector('#enlarge-latin');
   const latin = document.querySelector('#latin-text');
@@ -373,6 +378,7 @@ function attachQuiz(x) {
       ? x.questions.filter((q, i) => q.correct === gradedAnswers[i]).length + '/' + x.questions.length + ' respuestas correctas'
       : submitted?'Respuestas guardadas. La corrección se mostrará al terminar todas las actividades.':'';
     nextButton?.classList.toggle('primary', submitted);
+    const pendingButton=main.querySelector('#next-pending');if(pendingButton){const next=items.find(a=>!complete(a));pendingButton.hidden=!submitted;pendingButton.textContent=next?'Siguiente pendiente · '+next.roman:complete(recap)?'Ver resultados':'Hacer recapitulación';}
   }
 
   function visibleAnswers() {
@@ -456,14 +462,14 @@ function recapCard() {
 }
 function competitionCard(){
  const g=state.group;if(!g)return '';
- const header='<div class="card"><h3>Resultado del grupo</h3><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p>';
+ const header='<div class="card"><h3>Resultado '+(competition.mode(g)==='individual'?'individual':'del grupo')+'</h3><p><strong>'+g.names.map(esc).join(', ')+'</strong><br>'+esc(competition.schools[g.school])+'</p>';
  if(!activities.every(complete))return header+'<p>Completa las ocho inscripciones y la recapitulación para obtener el QR.</p></div>';
  try{
   const code=competition.encode(g,answers),result=competition.decode(code),qr=qrcode(0,'M');qr.addData(code);qr.make();
   return header+'<p>Puntuación de clasificación (primer intento): <strong>'+result.score+'/'+competition.total+'</strong></p><div class="result-qr" id="result-qr">'+qr.createSvgTag({cellSize:4,margin:16,scalable:true})+'</div><p><strong>Entrega del resultado.</strong> Enseña el QR al profesor con el brillo de la pantalla alto y espera su confirmación. Puedes volver a esta pantalla cuando lo necesites, incluso sin conexión.</p><details><summary>Si la cámara no lee el QR</summary><p>Enseña el código de respaldo al profesor o copia el texto.</p><textarea readonly id="result-code" aria-label="Código de resultado">'+esc(code)+'</textarea><button type="button" id="copy-result" class="wide">Copiar código de resultado</button><p role="status" id="copy-status"></p></details></div>';
  }catch(e){return header+'<p role="alert">No se ha podido generar el código: '+esc(e.message)+'</p></div>';}
 }
-function renderResults(){main.innerHTML=`<h2>Resultados</h2>${finished()?competitionCard():''}<div class="card">${progress()}${finished()?'<p class="muted">Puntuación de las inscripciones</p><div class="score">'+score()+'/'+totalQuestions+'</div>':'<p class="muted" id="pending-correction">La puntuación y la corrección se mostrarán al completar las ocho inscripciones y la recapitulación.</p>'}<p>${count()===8?'Ocho inscripciones completadas.':'Puedes continuar en cualquier momento.'}</p></div>${recapCard()}<div class="card">${items.map(x=>`<div class="zone"><button data-open="${x.id}">${x.roman}. ${esc(x.title)}</button><strong>${finished()?points(x)+'/'+x.questions.length:complete(x)?'Entregada':'Pendiente'}</strong></div>`).join('')}</div>${finished()?'':competitionCard()}`}
+function renderResults(){main.innerHTML=`<h2>Resultados</h2>${finished()?competitionCard():''}<div class="card">${progress()}${finished()?'<p class="muted">Puntuación de las inscripciones</p><div class="score">'+score()+'/'+totalQuestions+'</div>':'<p class="muted" id="pending-correction">La puntuación y la corrección se mostrarán al completar las ocho inscripciones y la recapitulación.</p>'}<p>${count()===8?'Ocho inscripciones completadas.':'Puedes continuar en cualquier momento.'}</p></div>${recapCard()}<div class="card">${items.map(x=>`<div class="zone"><button data-open="${x.id}">${x.roman}. ${esc(x.title)}</button><strong>${finished()?points(x)+'/'+x.questions.length:complete(x)?'Entregada':'Pendiente'}</strong></div>`).join('')}</div>${finished()?'':competitionCard()}<details class="card"><summary>Copia de emergencia</summary><p class="muted">Solo si necesitas trasladar el progreso a otro dispositivo. Guarda la copia cifrada fuera de este dispositivo y conserva su contraseña. No se pueden recuperar respuestas posteriores a la copia.</p><button id="backup-progress" class="wide" type="button">Guardar copia cifrada del progreso</button></details>`}
 function render(){syncDetail=null;document.querySelector("nav").hidden=tab==="welcome";document.querySelector('nav [data-tab=results]').hidden=consulting;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===(tab==='detail'?'list':tab==='recap'?'results':tab)?'page':'false'));({welcome:renderWelcome,route:renderRoute,list:renderList,detail:renderDetail,recap:renderRecap,results:renderResults}[tab])();if(consulting&&tab!=='welcome')main.insertAdjacentHTML('afterbegin',consultationBanner());if(!storageOK)document.querySelector('#storage-status').textContent='No se pudo acceder al progreso guardado en este dispositivo.'}
 async function go(t, id) {
   if (t === 'recap' && !recapUnlocked()) return;
@@ -541,21 +547,107 @@ function startGPS() {
   gpsMessage = 'Buscando tu ubicación…';
   beginWatch(false);
 }
+const recoveryDialog=document.querySelector('#recovery-dialog');
+let recoveryMode='',recoveryBusy=false;
+function openRecovery(mode){
+ if(recoveryBusy)return;
+ if(!globalThis.crypto?.subtle||!recoveryDialog.showModal){alert('Este navegador no admite la recuperación cifrada. Usa un navegador compatible mediante HTTPS.');return;}
+ if(mode==='restore'&&(state.group||Object.keys(answers).length||memoryOnly)){alert('Solo se puede restaurar en un dispositivo sin inscripción ni respuestas, con almacenamiento disponible.');return;}
+ if(mode==='backup'&&(!state.group||!started))return;
+ if(bankVersion!=='current'){alert('Las copias de recuperación solo son compatibles con el cuestionario vigente. Conserva este dispositivo para entregar el resultado.');return;}
+ recoveryMode=mode;const exporting=mode==='backup';
+ document.querySelector('#recovery-title').textContent=exporting?'Copia de emergencia':'Restaurar progreso';
+ document.querySelector('#recovery-help').textContent=exporting?'Elige una contraseña de al menos 12 caracteres. Guarda la copia fuera de este dispositivo. Pide ayuda al profesor.':'Solo se restaura en un dispositivo sin inscripción ni respuestas previas. Usa una copia del cuestionario vigente, con su contraseña y bajo supervisión del profesor.';
+ document.querySelector('#recovery-form').reset();
+ document.querySelector('#recovery-file-wrap').hidden=exporting;
+ document.querySelector('#recovery-file').required=!exporting;
+ document.querySelector('#recovery-confirm-wrap').hidden=!exporting;
+ document.querySelector('#recovery-confirm').required=exporting;
+ document.querySelector('#recovery-action').textContent=exporting?'Descargar copia cifrada':'Restaurar copia';
+ document.querySelector('#recovery-status').textContent='';
+ recoveryDialog.showModal();
+}
+document.querySelector('#close-recovery').onclick=()=>{if(!recoveryBusy)recoveryDialog.close();};
+recoveryDialog.addEventListener('cancel',e=>{if(recoveryBusy)e.preventDefault();});
+recoveryDialog.addEventListener('close',()=>document.querySelector('#recovery-form').reset());
+function validatedRecovery(payload){
+ if(!payload||payload.kind!=='VE-student-recovery-v1'||payload.fingerprint!==competition.fingerprint||payload.state?.bank!==bankVersion||bankVersion!=='current')throw Error('La copia no pertenece al cuestionario vigente.');
+ const raw=payload.state,next=normalizedState(raw);
+ if(!next.group||raw.started!==true||!raw.answers||typeof raw.answers!=='object'||Array.isArray(raw.answers))throw Error('La copia no contiene una inscripción iniciada.');
+ if(JSON.stringify(raw.group)!==JSON.stringify(next.group)||JSON.stringify(raw.answers)!==JSON.stringify(next.answers))throw Error('Las respuestas o la inscripción no se conservan íntegramente.');
+ if(next.answers[recap.id]&&!recapUnlocked(next.answers))throw Error('La recapitulación no corresponde al progreso.');
+ return {...next,generation:crypto.randomUUID()};
+}
+document.querySelector('#recovery-form').onsubmit=async e=>{
+ e.preventDefault();if(recoveryBusy)return;
+ const output=document.querySelector('#recovery-status'),button=document.querySelector('#recovery-action'),passwordInput=document.querySelector('#recovery-password'),confirmInput=document.querySelector('#recovery-confirm'),password=passwordInput.value,confirmation=confirmInput.value,file=document.querySelector('#recovery-file').files[0];
+ passwordInput.value='';confirmInput.value='';recoveryBusy=true;button.disabled=true;output.textContent='Procesando copia…';
+ try{
+  if(recoveryMode==='backup'){
+   if(password!==confirmation)throw Error('Las contraseñas no coinciden.');
+   await writeQueue;
+   if(!state.group||!started||bankVersion!=='current')throw Error('No hay una inscripción del cuestionario vigente.');
+   const payload={kind:'VE-student-recovery-v1',fingerprint:competition.fingerprint,state:normalizedState(state)};
+   validatedRecovery(payload);
+   const sealed=await VE_VAULT.create(payload,password);
+   const url=URL.createObjectURL(new Blob([sealed.raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-progreso-cifrado.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   output.textContent='Descarga solicitada. Comprueba que tienes el archivo guardado fuera de este dispositivo.';
+  }else{
+   if(typeof password!=='string'||password.length<12||password.length>256)throw Error('La contraseña debe tener entre 12 y 256 caracteres.');
+   if(!file||file.size>500000)throw Error('Selecciona una copia válida de hasta 500 KB.');
+   const next=validatedRecovery((await VE_VAULT.open(await file.text(),password)).session);
+   if(!confirm('¿Restaurar esta inscripción y sus respuestas en este dispositivo? Confírmalo con el profesor.')){output.textContent='Restauración cancelada.';return;}
+   await writeQueue;
+   const commit=()=>{
+    if(state.group||Object.keys(answers).length||memoryOnly)throw Error('Ya hay progreso en este dispositivo.');
+    const saved=JSON.parse(localStorage.getItem(key)||'{}');
+    if(!saved||typeof saved!=='object'||Array.isArray(saved))throw Error('El almacenamiento contiene datos no reconocidos; no se sobrescribirán.');
+    if(saved.group||Object.keys(saved.answers||{}).length)throw Error('Ya hay una inscripción o respuestas guardadas. No se sobrescribirán.');
+    localStorage.setItem(key,JSON.stringify(next));
+   };
+   if(navigator.locks?.request)await navigator.locks.request(key,commit);else commit();
+   location.reload();
+  }
+ }catch(error){output.textContent=error.message||'No se pudo procesar la copia.';}
+ finally{recoveryBusy=false;button.disabled=false;}
+};
+document.addEventListener('click',e=>{
+ if(e.target.closest('#restore-progress'))openRecovery('restore');
+ if(e.target.closest('#backup-progress'))openRecovery('backup');
+});
+const photoViewer=document.querySelector('#photo-viewer'),photoFull=document.querySelector('#photo-full'),photoScroll=document.querySelector('#photo-scroll');
+let photoScale=1,photoTrigger=null;
+function setPhotoScale(value){
+ photoScale=Math.max(1,Math.min(4,value));photoFull.style.width=photoScale*100+'%';
+ document.querySelector('#photo-scale').textContent=Math.round(photoScale*100)+' %';
+ document.querySelector('#photo-minus').disabled=photoScale===1;document.querySelector('#photo-plus').disabled=photoScale===4;
+}
+document.querySelector('#photo-minus').onclick=()=>setPhotoScale(photoScale-.5);
+document.querySelector('#photo-plus').onclick=()=>setPhotoScale(photoScale+.5);
+document.querySelector('#close-photo').onclick=()=>photoViewer.close();
+photoViewer.addEventListener('close',()=>{photoFull.removeAttribute('src');photoTrigger?.focus({preventScroll:true});photoTrigger=null;});
+document.addEventListener('click',event=>{
+ const link=event.target.closest('.photo > a');if(!link||!link.querySelector('img')||!photoViewer.showModal||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();photoTrigger=link;photoFull.alt=link.querySelector('img').alt;photoFull.src=link.href;
+ setPhotoScale(1);photoViewer.showModal();photoScroll.scrollTop=0;photoScroll.scrollLeft=0;
+});
 document.addEventListener('click', event => {
   if(event.target.closest('#copy-result,#copy-registration')){const isRegistration=!!event.target.closest('#copy-registration');const field=document.querySelector(isRegistration?'#registration-code':'#result-code'),message=document.querySelector(isRegistration?'#copy-registration-status':'#copy-status');if(!field)return;field.focus();field.select();if(navigator.clipboard?.writeText){navigator.clipboard.writeText(field.value).then(()=>{message.textContent='Código copiado.';}).catch(()=>{message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';});}else message.textContent='Texto seleccionado. Usa Copiar en el menú del dispositivo.';return;}
+  const mapZone=event.target.closest('.map-zone');if(mapZone){main.querySelector('button[data-zone="'+mapZone.dataset.zone+'"]')?.click();return;}
   const b = event.target.closest('button');
   if (!b) return;
   if(b.id==='confirm-registration'&&state.group?.qr&&!started){b.disabled=true;void persist('start',next=>{if(next.group?.qr)next.started=true;});}
   else if(b.id==='edit-registration'&&state.group?.qr&&!started){
     if(!confirm('¿Corregir los datos? Si el profesor ya ha escaneado el QR, debe retirar esa inscripción antes de registrar la nueva.'))return;
     b.disabled=true;registrationDraft=state.group;
-    void persist('start',next=>{if(next.group?.qr&&!next.started){next.group=null;next.answers={};next.started=false;}});
+    void persist('start',next=>{if(next.group?.qr&&!next.started){next.group=null;next.answers={};next.started=false;next.generation=crypto.randomUUID();}});
   }
   else if(b.id==='consult-start'&&!state.group){consulting=true;void go('route');}
   else if(b.id==='consult-register'&&consulting){consulting=false;void go('welcome');}
   else if (b.dataset.tab) void go(b.dataset.tab);
   else if (b.dataset.go) void go(b.dataset.go);
   else if (b.dataset.open) void go('detail', Number(b.dataset.open));
+  else if (b.id === 'next-pending'&&!consulting&&started){const next=items.find(x=>!complete(x));void (next?go('detail',next.id):go(complete(recap)?'results':'recap'));}
   else if (b.id === 'gps') startGPS();
   else if (b.id === 'theme') {
     void persist('theme', next => {

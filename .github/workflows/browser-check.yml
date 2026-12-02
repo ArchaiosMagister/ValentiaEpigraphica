@@ -26,6 +26,7 @@ jobs:
       - name: Instalar navegador
         run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Servir la PWA bajo el prefijo de Pages
+        id: serve
         run: |
           mkdir -p /tmp/ve-site
           ln -s "$GITHUB_WORKSPACE" /tmp/ve-site/ValentiaEpigraphica
@@ -37,24 +38,33 @@ jobs:
           done
           cat /tmp/ve-server.log
           exit 1
+      - name: Sintaxis JavaScript
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        run: |
+          for file in *.js tests/*.cjs; do node --check "$file" || exit 1; done
       - name: Protocolo de clasificación
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         run: node tests/competition.cjs && node tests/vault.cjs
       - name: Regresiones funcionales
-        if: matrix.engine == 'chromium'
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' && matrix.engine == 'chromium' }}
         run: node tests/browser.cjs
       - name: Área docente cifrada y ciclo de vida
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/teacher-vault.cjs
       - name: Inscripción mediante QR y acceso directo a ranking
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/qr-registration.cjs
       - name: Casos límite de estabilidad
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/stability.cjs
       - name: Diseño, fuentes y caché
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/design.cjs

@@ -10,6 +10,14 @@ function clearRegistration(){
  pendingRegistration=null;$('registration-preview').textContent='';$('registration-confirmation').hidden=true;
 }
 const idleMs=5*60*1000;
+const backupMarkerKey='ve-teacher-last-backup-v1';
+function backupMarker(raw){try{const envelope=JSON.parse(raw);return envelope.salt+':'+envelope.iv;}catch{return null;}}
+function renderBackupStatus(){
+ const el=$('backup-status');if(!unlocked||!storedRaw){el.textContent='';return;}
+ let current=false;try{const marker=backupMarker(storedRaw);current=!!marker&&localStorage.getItem(backupMarkerKey)===marker;}catch{}
+ el.dataset.state=current?'current':'pending';
+ el.textContent=current?'Se solicitó descargar una copia cifrada de los datos actuales. Comprueba que se guardó.':'Hay datos sin copia cifrada solicitada. Guarda una copia antes de continuar o cerrar la jornada.';
+}
 function checkSession(raw){
  if(!raw||!Array.isArray(raw.roster)||!Array.isArray(raw.records)||typeof raw.sealed!=='boolean'||typeof raw.closed!=='boolean')throw Error('Copia inválida.');
  const roster=raw.roster.map(g=>{const v=C.group(g);if(!v)throw Error('Grupo inválido.');return v;});
@@ -42,8 +50,8 @@ function lock(){
  if(!unlocked)return;
  if(busy){lockPending=true;return;}
  epoch++;unlocked=false;vaultKey=null;salt=null;session=empty();clearTimeout(idleTimer);idleTimer=null;
- stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();
- for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state'])$(id).textContent='';
+ stop();clearRegistration();hidePresentation();$('presentation-content').replaceChildren();$('roster-count').textContent='';$('collection-count').textContent='';$('roster-search').value='';$('roster-filter').value='all';$('roster').replaceChildren();$('groups').replaceChildren();$('schools').replaceChildren();$('learning-stats').replaceChildren();$('stats-mode').value='all';$('export-csv').disabled=true;
+ for(const id of ['roster-status','teacher-status','completion-summary','dashboard-status','dash-state','backup-status','update-status'])$(id).textContent='';
  for(const id of ['roster-names','scan-text','scan-file'])$(id).value='';
  $('roster-school').selectedIndex=0;
  loginStatus('Área bloqueada.');showLogin();
@@ -97,7 +105,7 @@ $('delete-vault').onclick=()=>{
  if(!confirm('¿Eliminar definitivamente el registro, los códigos y todos los resultados de este dispositivo? Las copias descargadas no se borrarán.')||!confirm('Esta acción no se puede deshacer. ¿Confirmas la eliminación?'))return;
  try{
   if(localStorage.getItem(key)!==storedRaw)throw Error('La sesión ha cambiado en otra pestaña.');
-  localStorage.removeItem(key);localStorage.removeItem('ve-teacher-results-v2');lock();loginStatus('Datos docentes eliminados.');
+  localStorage.removeItem(key);localStorage.removeItem('ve-teacher-results-v2');try{localStorage.removeItem(backupMarkerKey);}catch{}lock();loginStatus('Datos docentes eliminados.');
  }catch(e){status('No se pudieron eliminar: '+e.message);}
 };
 async function add(code){
@@ -106,7 +114,7 @@ async function add(code){
  if(!session.sealed){
   const g=C.admitRegistration(session.roster,C.decodeRegistration(code.trim()),session.sealed);
   if(pendingRegistration)return false;
-  pendingRegistration=g;$('registration-preview').textContent=C.schools[g.school]+' · '+g.names.join(', ');
+  pendingRegistration=g;$('registration-preview').textContent=(C.mode(g)==='individual'?'Individual':'Grupo')+' · '+C.schools[g.school]+' · '+g.names.join(', ');
   $('registration-confirmation').hidden=false;status('Comprueba los integrantes y confirma el grupo.');
   return true;
  }
@@ -129,7 +137,7 @@ $('roster-form').onsubmit=async e=>{
  const school=$('roster-school').value,names=$('roster-names').value.split(/\r?\n/).filter(n=>n.trim());
  let code;do{code=C.makeCode(school);}while(session.roster.some(g=>g.code===code));
  const g=C.group({school,names,code,id:crypto.randomUUID()});
- if(!g){$('roster-status').textContent='Escribe entre dos y seis nombres válidos.';return;}
+ if(!g){$('roster-status').textContent='Escribe un nombre para inscripción individual o de dos a seis para un grupo.';return;}
  if(session.roster.some(r=>r.school===school&&C.namesKey(r.names)===C.namesKey(g.names))){$('roster-status').textContent='Ese grupo ya está registrado.';return;}
  if(await save({...session,roster:[...session.roster,g]})&&unlocked){$('roster-names').value='';$('roster-status').textContent='Código generado: '+code;}
 };
@@ -159,12 +167,29 @@ function renderRoster(){
   if(query&&!normalize([g.code,...g.names,C.schools[g.school]].join(' ')).includes(query))return '';
   shown++;
   const action=!sealed?'<button data-remove-roster="'+esc(g.id)+'">Retirar grupo</button>':closed||received?'':incident?'<button data-reinstate="'+esc(g.code)+'">Reincorporar</button>':'<button data-exclude="'+esc(g.code)+'">Registrar incidencia</button>';
-  return '<div class="teacher-rank roster-entry"><div><strong>'+esc(g.code)+'</strong><small>'+g.names.map(esc).join(', ')+' · '+esc(C.schools[g.school])+'</small>'+(incident?'<small>Motivo: '+esc(incident.reason)+'</small>':'')+'</div><span class="roster-state" data-state="'+state+'">'+(received?'Recibido':incident?'Excluido':'Pendiente')+'</span>'+action+'</div>';
+  return '<div class="teacher-rank roster-entry"><div><strong>'+esc(g.code)+'</strong><small>'+g.names.map(esc).join(', ')+' · '+esc(C.schools[g.school])+' · '+(C.mode(g)==='individual'?'Individual':'Grupo')+'</small>'+(incident?'<small>Motivo: '+esc(incident.reason)+'</small>':'')+'</div><span class="roster-state" data-state="'+state+'">'+(received?'Recibido':incident?'Excluido':'Pendiente')+'</span>'+action+'</div>';
  }).join('')||'<p>'+ (roster.length?'No hay grupos que coincidan.':'No hay grupos registrados.')+'</p>';
  $('roster-count').textContent=shown+' de '+roster.length+' grupos · '+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos';
 }
 $('roster-search').oninput=renderRoster;$('roster-filter').onchange=renderRoster;
+function renderLearning(){
+ const el=$('learning-stats');if(!unlocked){el.replaceChildren();return;}
+ const mode=$('stats-mode').value,records=session.records.filter(r=>mode==='all'||C.mode(r)===mode),stats=C.learningStats(records);
+ $('export-csv').disabled=!session.closed||!session.records.length;
+ if(!stats.count){el.textContent='Todavía no hay resultados para esta modalidad.';return;}
+ const bar=row=>{const percent=Math.round(100*row.correct/row.total);return '<div class="stat-row"><span>'+esc(row.title)+'</span><strong>'+percent+' % ('+row.correct+'/'+row.total+')</strong><div class="stat-track" aria-hidden="true"><span style="width:'+percent+'%"></span></div></div>';};
+ const sorted=stats.questions.slice().sort((a,b)=>a.correct-b.correct);
+ el.innerHTML='<p>'+stats.count+' participaciones recibidas. Porcentaje de aciertos en el primer intento.</p><details><summary>Por inscripción</summary>'+stats.inscriptions.map(bar).join('')+'</details>'+(stats.categories.length?'<details><summary>Por contenido</summary>'+stats.categories.map(bar).join('')+'</details>':'<p class="muted">El cuestionario histórico no tiene clasificación por contenidos.</p>')+'<details><summary>Por pregunta (de menor a mayor acierto)</summary>'+sorted.map(q=>bar({...q,title:(q.id==='recap'?'Recapitulación':'Ficha '+q.id)+' · '+q.index+'. '+q.text.replaceAll('*','')})).join('')+'</details>';
+}
+$('stats-mode').onchange=renderLearning;
+$('export-csv').onclick=()=>{
+ if(!unlocked||busy||!session.closed||!session.records.length)return;
+ if(!confirm('El CSV contiene nombres y puntuaciones sin cifrar. ¿Descargar para uso docente privado?'))return;
+ const url=URL.createObjectURL(new Blob([C.resultCSV(session.records)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='valentia-puntuaciones.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function render(){
+ renderBackupStatus();renderLearning();
+ $('update-tools').hidden=!!session.roster.length||session.sealed;
  const {roster,records,excluded,sealed,closed}=session;
  renderRoster();
  const collection=$('collection'),panel=$('roster-panel');
@@ -188,21 +213,34 @@ function render(){
  $('close-ranking').textContent=closed?'Clasificación definitiva cerrada':'Cerrar clasificación definitiva';
  $('completion-summary').textContent=(closed?'Clasificación definitiva. ':'Clasificación provisional. ')+records.length+' entregados · '+pending(session)+' pendientes · '+excluded.length+' excluidos.';
  $('scan').disabled=closed||loadFailed;$('scan-file').disabled=closed||loadFailed;$('add-code').disabled=closed||loadFailed;
- const {groups,institutes}=C.ranks(records);let rank=0;
- $('groups').innerHTML=groups.map((g,i)=>{
+ const sections=C.modeRanks(records,roster);
+ function rankCards(groups,mode){let rank=0;const individual=mode==='individual';const honours=individual?C.individualHonours(groups):{shown:groups,cutoffTie:false};return (honours.shown.map((g,i)=>{
   if(!i||g.score!==groups[i-1].score)rank=i+1;
-  const medal=rank<=3?' medal-'+rank:'';
+  const accessit=individual&&rank===4;
+  const medal=rank<=3?' medal-'+rank:accessit?' accessit':'';
   const trophy=rank<=3?'<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 3h16v3h5v4c0 5-3 8-8 9-1 2-2 3-3 4v3h6v3H8v-3h6v-3c-1-1-2-2-3-4-5-1-8-4-8-9V6h5zm0 6H6v1c0 3 1 4 4 6L8 9zm16 0-2 7c3-2 4-3 4-6V9z"/></svg>':'';
-  return '<article class="rank-card'+medal+'" data-rank="'+rank+'"><div class="rank-place" aria-label="Puesto '+rank+'">'+trophy+'<span>'+rank+'º</span></div><div class="rank-main"><strong>'+g.names.map(esc).join(', ')+'</strong><small>'+esc(C.schools[g.school])+'</small><div class="rank-meter" aria-hidden="true"><span style="width:'+100*g.score/C.total+'%"></span></div></div><div class="rank-score"><strong>'+g.score+'/'+C.total+'</strong><small>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(100*g.score/C.total)+' %</small></div></article>';
- }).join('')||'<p>Todavía no se han recibido resultados.</p>';
- rank=0;$('schools').innerHTML=institutes.map((s,i)=>{if(s.count&&(!i||s.sum*institutes[i-1].count!==institutes[i-1].sum*s.count))rank=i+1;return '<div class="teacher-rank"><div><strong>'+(s.count?rank+'. ':'')+esc(s.name)+'</strong><small>'+s.count+' grupos recibidos de '+roster.filter(g=>g.school===s.id).length+' · '+s.pupils+' alumnos</small></div><strong>'+(s.count?new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(s.sum/s.count/C.total*100)+' %':'Sin resultados')+'</strong></div>';}).join('');
+  return '<article class="rank-card'+medal+'" data-rank="'+rank+'"><div class="rank-place" aria-label="Puesto '+rank+'">'+trophy+'<span>'+ (accessit?'Accésit':rank+'º')+'</span></div><div class="rank-main"><strong>'+g.names.map(esc).join(', ')+'</strong><small>'+esc(C.schools[g.school])+'</small><div class="rank-meter" aria-hidden="true"><span style="width:'+100*g.score/C.total+'%"></span></div></div><div class="rank-score"><strong>'+g.score+'/'+C.total+'</strong><small>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(100*g.score/C.total)+' %</small></div></article>';
+ }).join('')+(honours.cutoffTie?'<p class="muted">Hay un empate que supera el límite de cuatro distinciones. No se publica ese bloque de nombres.</p>':''))||'<p>Todavía no se han recibido resultados.</p>';}
+ function schoolCards(institutes,roster){let rank=0;return institutes.map((s,i)=>{if(s.count&&(!i||s.sum*institutes[i-1].count!==institutes[i-1].sum*s.count))rank=i+1;return '<div class="teacher-rank"><div><strong>'+(s.count?rank+'. ':'')+esc(s.name)+'</strong><small>'+s.count+' participaciones recibidas de '+roster.filter(g=>g.school===s.id).length+' · '+s.pupils+' alumnos</small></div><strong>'+(s.count?new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(s.sum/s.count/C.total*100)+' %':'Sin resultados')+'</strong></div>';}).join('');}
+ const label=m=>m==='individual'?'Individual':'En grupo';
+ $('groups').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+rankCards(s.groups,s.mode)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
+ $('schools').innerHTML=sections.map(s=>'<section data-mode="'+s.mode+'"><h4>'+label(s.mode)+'</h4>'+schoolCards(s.institutes,s.roster)+'</section>').join('')||'<p>Todavía no se han recibido resultados.</p>';
 }
 $('add-code').onclick=()=>add($('scan-text').value);
 const video=$('scan-video'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let stream=null,generation=0,scanning=false;
 function stop(){generation++;scanning=false;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('scan').textContent='Escanear QR';}
-function decodeImage(img,w,h){const scale=Math.min(1,1200/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));ctx.drawImage(img,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height);return jsQR(data.data,data.width,data.height)?.data;}
+function decodeImage(img,w,h,fromFile=false){
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return;
+ const largest=Math.max(w,h),scales=fromFile?[Math.min(1,1200/largest),Math.min(2,1800/largest),Math.min(1,800/largest)]:[Math.min(1,1200/largest)];
+ const attempted=new Set();for(const scale of scales){
+  const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale)),key=width+'x'+height;if(attempted.has(key))continue;attempted.add(key);
+  canvas.width=width;canvas.height=height;ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.imageSmoothingEnabled=scale<=1;ctx.drawImage(img,0,0,width,height);
+  const data=ctx.getImageData(0,0,width,height),decoded=jsQR(data.data,width,height)?.data;if(decoded)return decoded;
+ }
+}
 $('scan').onclick=async()=>{
  if(!unlocked||busy||session.closed)return;
+ if($('check-camera').dataset.testing==='true'){status('Espera a que termine la prueba de cámara antes de escanear.');return;}
  if(scanning){stop();return;}
  scanning=true;const token=++generation;$('scan').textContent='Detener escaneo';status('Cámara activa. Acerca el QR del siguiente grupo.');
  try{
@@ -234,12 +272,12 @@ $('scan-file').onchange=async e=>{
    const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
    const img=new Image();img.src=url;await img.decode();
    if(!unlocked||token!==epoch)return;
-   code=decodeImage(img,img.naturalWidth,img.naturalHeight);
+   code=decodeImage(img,img.naturalWidth,img.naturalHeight,true);
   }catch(firstError){
    if(!unlocked||token!==epoch)return;
    if(typeof createImageBitmap!=='function')throw firstError;
    const bitmap=await createImageBitmap(file);
-   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height);}
+   try{if(!unlocked||token!==epoch)return;code=decodeImage(bitmap,bitmap.width,bitmap.height,true);}
    finally{bitmap.close();}
   }
   if(code)await add(code);else status('No se encontró un QR legible.','error');
@@ -247,8 +285,21 @@ $('scan-file').onchange=async e=>{
  finally{e.target.value='';}
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);
-function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function exportBackup(){if(!unlocked||busy||!storedRaw)return;const url=URL.createObjectURL(new Blob([storedRaw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='valentia-resultados-cifrados.json';a.click();try{const marker=backupMarker(storedRaw);if(marker)localStorage.setItem(backupMarkerKey,marker);}catch{}renderBackupStatus();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('export').onclick=exportBackup;
+$('dashboard-backup').onclick=exportBackup;
+$('check-update').onclick=async()=>{
+ if(!unlocked||busy||session.sealed||session.roster.length)return;
+ const button=$('check-update'),output=$('update-status'),token=epoch;button.disabled=true;output.textContent='Buscando actualización…';
+ const show=text=>{if(unlocked&&epoch===token&&!session.roster.length)output.textContent=text;};
+ try{
+  const registration=await navigator.serviceWorker?.getRegistration();if(!registration){show('No hay un service worker registrado. Abre la app con conexión.');return;}
+  await registration.update();
+  if(registration.waiting||registration.installing)show('Hay una versión en preparación. Cierra todas las pestañas de Valentia Epigraphica y vuelve a abrirla con conexión antes de inscribir al alumnado.');
+  else show('No se ha detectado una nueva versión en este navegador.');
+ }catch{show('No se pudo buscar una actualización. Comprueba la conexión.');}
+ finally{button.disabled=false;}
+};
 function hidePresentation(){
  $('ranking-presentation').hidden=true;document.body.classList.remove('presenting');
  if(unlocked)$('teacher-private').hidden=false;
@@ -256,12 +307,24 @@ function hidePresentation(){
 $('show-ranking').onclick=()=>{
  if(!unlocked||busy||!session.closed)return;
  stop();
- const {institutes}=C.ranks(session.records),eligible=institutes.filter(x=>x.count),best=eligible[0];
- const winners=best?eligible.filter(x=>x.sum*best.count===best.sum*x.count):[];
- const winnerText=winners.length===2?'Empate entre institutos':winners.length===1&&eligible.length===2?'Instituto ganador':'Único instituto con resultados';
- const groupView=$('groups').innerHTML;
- const schoolView=eligible.map(x=>'<div class="presentation-school"><strong>'+esc(x.name)+'</strong><span>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(x.sum/x.count/C.total*100)+' %</span></div>').join('');
- $('presentation-content').innerHTML='<div class="presentation-hero"><p class="muted">Valentia Epigraphica · Clasificación definitiva</p><h2>'+winnerText+'</h2><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+session.records.length+' grupos clasificados</p></div><h3>Clasificación por grupos</h3><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos</h3>'+schoolView;
+ const sections=C.modeRanks(session.records,session.roster).filter(s=>s.groups.length);
+ const content=sections.map(s=>{
+  const label=s.mode==='individual'?'Individual':'En grupo',eligible=s.institutes.filter(x=>x.count),best=eligible[0];
+  const winners=best?eligible.filter(x=>x.sum*best.count===best.sum*x.count):[];
+  const winnerText=winners.length===2?'Empate entre institutos':eligible.length===2?'Instituto ganador':'Único instituto con resultados';
+  const source=$('groups').querySelector('[data-mode="'+s.mode+'"]'),copy=source.cloneNode(true),podium=document.createElement('div');podium.className='visual-podium';podium.setAttribute('aria-label','Primeros puestos');
+  for(const place of [1,2,3]){
+   const cards=[...copy.querySelectorAll('.rank-card[data-rank="'+place+'"]')];if(!cards.length)continue;
+   const column=document.createElement('div');column.className='podium-column';column.dataset.place=place;
+   const base=document.createElement('div');base.className='podium-base';base.textContent=place+'º';
+   column.append(...cards,base);podium.append(column);
+  }
+  if(podium.childElementCount)copy.prepend(podium);
+  const groupView=copy.innerHTML;
+  const schoolView=eligible.map(x=>'<div class="presentation-school"><strong>'+esc(x.name)+'</strong><span>'+new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(x.sum/x.count/C.total*100)+' %</span></div>').join('');
+  return '<section data-mode="'+s.mode+'"><div class="presentation-hero"><h2>'+label+'</h2><p class="muted">'+winnerText+'</p><p class="presentation-winner">'+winners.map(x=>esc(x.name)).join(' · ')+'</p><p>'+s.groups.length+' participaciones clasificadas</p></div><div class="rank-list">'+groupView+'</div><h3>Clasificación por institutos · '+label+'</h3>'+schoolView+'</section>';
+ }).join('');
+ $('presentation-content').innerHTML='<h2>Valentia Epigraphica · Clasificación definitiva</h2>'+content;
  $('teacher-private').hidden=true;$('ranking-presentation').hidden=false;document.body.classList.add('presenting');window.scrollTo(0,0);
 };
 $('dashboard-ranking').onclick=()=>$('show-ranking').click();
@@ -286,4 +349,21 @@ accessButton.onclick=()=>{
 };
 $('close-access-qr').onclick=()=>accessDialog.close();
 accessDialog.addEventListener('close',()=>accessButton.focus({preventScroll:true}));
+const demoDialog=$('demo-dialog');let demoStep=0;
+function renderDemo(){
+ const stages=[
+  ['1. Inscripción','Simula el registro del grupo ficticio A y del participante individual ficticio B. En la jornada real, escanea sus QR y comprueba presencialmente los nombres.','Simular inscripción A'],
+  ['1. Inscripción','Grupo A inscrito. Ahora se simula la inscripción individual B.','Simular inscripción B'],
+  ['2. Cerrar registro','Dos participaciones ficticias inscritas. Cierra el registro antes de que comience el recorrido.','Simular cierre del registro'],
+  ['3. Recogida','Registro cerrado. El grupo A ha completado las ocho inscripciones y la recapitulación.','Simular entrega A'],
+  ['3. Recogida','Una entrega ficticia recibida. Falta la participación B.','Simular entrega B'],
+  ['4. Clasificación','Dos entregas ficticias recibidas. Puedes cerrar la clasificación.','Simular cierre final'],
+  ['5. Fin del ensayo','Clasificaciones separadas: grupo A, 30/31; participante B, 27/31. En la jornada real el profesor podrá descargar una copia cifrada.','Terminar ensayo']
+ ];
+ const [heading,description,label]=stages[demoStep];$('demo-stage').textContent=heading;$('demo-content').textContent=description;$('demo-next').textContent=label;
+}
+$('start-demo').onclick=()=>{if(busy)return;stop();demoStep=0;renderDemo();demoDialog.showModal();};
+$('demo-next').onclick=()=>{if(demoStep===6){demoDialog.close();return;}demoStep++;renderDemo();};
+$('close-demo').onclick=()=>demoDialog.close();
+demoDialog.addEventListener('close',()=>{demoStep=0;$('demo-content').textContent='';});
 showLogin();if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>status('No se pudo preparar el uso sin conexión.'));

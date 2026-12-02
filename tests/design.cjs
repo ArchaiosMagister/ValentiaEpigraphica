@@ -85,6 +85,7 @@ async function theme(page, value) {
     for(const item of globalThis.VE_DATA.items){
       await page.locator('.list-item[data-open="'+item.id+'"]').click();
       assert.ok(await page.locator('#latin-text').isVisible());
+      if(item.id===1){const link=page.locator('.photo > a').first();await link.click();await page.locator('#photo-viewer').waitFor({state:'visible'});await page.locator('#photo-plus').click();assert.equal(await page.locator('#photo-scale').textContent(),'150 %');await page.locator('#close-photo').click();assert.equal(await page.locator('#photo-viewer').isVisible(),false);}
       assert.equal(await page.locator('#quiz').count(),0);
       assert.equal(await page.locator('#check').count(),0);
       assert.equal(await page.locator('#result-qr').count(),0);
