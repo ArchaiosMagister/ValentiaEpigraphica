@@ -1,0 +1,30 @@
+@import './styles.css';
+/* Limited to the student shell. Keep photos, transcriptions, map, QR and
+   answer forms completely opaque. The teacher page never loads this file. */
+.valentia-style-setting{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;}
+.valentia-style-setting select{font:inherit;min-height:44px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);}
+html[data-valentia-style=glass] body [data-schola-glass-active]{
+ --glass-face:var(--paper);--glass-rim:var(--line);--glass-radius:999px;
+ --glass-selected:#ead9b8;--glass-selected-ink:#5a2923;
+}
+html:is([data-theme=dark],[data-theme=oled])[data-valentia-style=glass] body [data-schola-glass-active]{
+ --glass-selected:#493a30;--glass-selected-ink:#fff2dc;
+}
+html[data-valentia-style=glass] body>nav[data-schola-glass-active]{
+ --glass-radius:18px 18px 0 0;
+ background:var(--paper);border-top-color:var(--bronze);
+}
+html[data-valentia-style=glass] body>nav[data-schola-glass-active]>button[aria-current=page]{
+ border-radius:999px;background:var(--glass-selected);color:var(--glass-selected-ink);box-shadow:none;
+}
+html[data-valentia-style=glass] body>nav[data-schola-optics-ready=tabs]>button[aria-current=page]{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+html[data-valentia-style=glass] body>nav[data-schola-tabs-moving]>button[aria-current=page]{color:inherit!important;}
+html[data-valentia-style=glass] :is(#theme,#how-it-works)[data-schola-glass-active]{
+ border-radius:999px;background:var(--glass-selected);color:var(--glass-selected-ink);
+}
+html[data-valentia-style=glass] :is(#theme,#how-it-works)[data-schola-optics-ready=surface]{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+@media print{[data-schola-optics-canvas]{display:none!important}}

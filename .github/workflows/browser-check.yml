@@ -20,7 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
+      - name: Verificar los recursos ópticos versionados
+        run: node scripts/build-valentia-glass.mjs && node --test tests/glass-unit.cjs
       - name: Instalar Playwright
         run: npm install --no-save --package-lock=false playwright@1.51.1
       - name: Instalar navegador
@@ -63,6 +65,11 @@ jobs:
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/stability.cjs
+      - name: Cristal offline, navegación y registro intactos
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          VE_BROWSER: ${{ matrix.engine }}
+        run: node tests/glass.cjs
       - name: Diseño, fuentes y caché
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:
