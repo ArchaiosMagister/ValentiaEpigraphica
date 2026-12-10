@@ -9,6 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  compile-optics-bootstrap:
+    # Temporary read-only bootstrap of generated JS for static Pages.
+    # Removed after the exact compiled blobs are checked in.
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/valentia-liquid-glass'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build-valentia-glass.mjs --write --bootstrap-export
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -21,6 +33,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Compilar los recursos ópticos locales
+        run: node scripts/build-valentia-glass.mjs --write && node --test tests/glass-unit.cjs
       - name: Instalar Playwright
         run: npm install --no-save --package-lock=false playwright@1.51.1
       - name: Instalar navegador
@@ -63,6 +77,11 @@ jobs:
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/stability.cjs
+      - name: Cristal offline, navegación y registro intactos
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          VE_BROWSER: ${{ matrix.engine }}
+        run: node tests/glass.cjs
       - name: Diseño, fuentes y caché
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         env:

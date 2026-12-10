@@ -1,0 +1,95 @@
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
+const prefix='/ValentiaEpigraphica/',root=path.resolve(__dirname,'..');
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf','.txt':'text/plain; charset=utf-8'};
+(async()=>{
+ const engine=process.env.VE_BROWSER||'chromium';
+ let server,browser,context,disconnected=false;
+ try{
+  server=http.createServer(async(req,res)=>{
+   try{
+    const url=new URL(req.url,'http://127.0.0.1');
+    if(!url.pathname.startsWith(prefix)){res.writeHead(404).end();return;}
+    const file=path.resolve(root,decodeURIComponent(url.pathname.slice(prefix.length))||'index.html');
+    if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+    const bytes=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','Content-Length':bytes.length});res.end(bytes);
+   }catch{res.writeHead(404).end();}
+  });
+  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)});
+  const base='http://127.0.0.1:'+server.address().port+prefix;
+  browser=await ({chromium,webkit})[engine].launch({headless:true,...(engine==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {})});
+  context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,colorScheme:'light'});
+  const page=await context.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base);
+  await page.getByText('Disponible sin conexión',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.documentElement.dataset.valentiaStyle==='classic'&&!!navigator.serviceWorker.controller);
+  assert.equal(await page.locator('[data-schola-optics-canvas]').count(),0);
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/glass/engine.js'))),false);
+  const original=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
+  // Shut down the real HTTP origin in both engines before the first GPU load.
+  await new Promise((ok,fail)=>{server.close(e=>e?fail(e):ok());server.closeAllConnections();});
+  disconnected=true;
+  await assert.rejects(fetch(base,{cache:'no-store',signal:AbortSignal.timeout(3000)}));
+  await page.locator('.device-preparation summary').tap();
+  const picker=page.locator('#valentia-style');assert.equal(await picker.inputValue(),'classic');
+  await picker.selectOption('glass');
+  await page.waitForFunction(()=>['webgl','fallback'].includes(document.documentElement.dataset.valentiaOptics),{},{timeout:30000});
+  const optical=await page.locator('html').getAttribute('data-valentia-optics')==='webgl';
+  if(engine==='chromium')assert.equal(optical,true);
+  await page.locator('.device-preparation summary').tap();
+  await page.locator('#consult-start').tap();
+  const nav=page.locator('body > nav');
+  assert.equal(await nav.evaluate(el=>getComputedStyle(el).position),'fixed');
+  if(optical){
+   await page.waitForFunction(()=>document.querySelector('body > nav').dataset.scholaOpticsReady==='tabs');
+   assert.ok(await nav.locator(':scope > canvas').evaluate(canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3&&v>12)));
+  }
+  for(const width of [320,390,820,1180]){
+   await page.setViewportSize({width,height:844});
+   await nav.locator('[data-tab=list]').tap();
+   assert.equal(await nav.locator('[data-tab=list]').getAttribute('aria-current'),'page');
+   assert.equal(await page.locator('.list-item').count(),8);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+width);
+   await nav.locator('[data-tab=route]').tap();
+   assert.equal(await nav.locator('[data-tab=route]').getAttribute('aria-current'),'page');
+   assert.ok(await page.locator('#map').isVisible());
+  }
+  await nav.locator('[data-tab=list]').tap();
+  await page.locator('.list-item[data-open="1"]').tap();
+  assert.ok(await page.locator('#latin-text').isVisible());
+  assert.equal(await page.locator('main [data-schola-optics-canvas],dialog [data-schola-optics-canvas]').count(),0);
+  await page.locator('#consult-register').tap();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
+  // Registration payload must be exactly the same before/after style changes.
+  await page.locator('#group-school').selectOption('veles');
+  await page.locator('#group-names').fill('Alumno de prueba\nCompañera de prueba');
+  await page.getByRole('button',{name:'Generar QR de inscripción'}).tap();
+  await page.locator('#registration-qr svg').waitFor();
+  const code=await page.locator('#registration-code').inputValue(),svg=await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el));
+  const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
+  await page.locator('.device-preparation summary').tap();
+  await picker.selectOption('classic');
+  assert.equal(await page.locator('[data-schola-glass-active]').count(),0);
+  await picker.selectOption('glass');
+  assert.equal(await page.locator('#registration-code').inputValue(),code);
+  assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),progress);
+  await page.reload();await page.locator('#registration-qr svg').waitFor();
+  await page.waitForFunction(()=>document.documentElement.dataset.valentiaStyleChoice==='glass');
+  assert.equal(await page.locator('#registration-code').inputValue(),code);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),progress);
+  await page.locator('.device-preparation summary').tap();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches&&document.querySelectorAll('[data-schola-optics-canvas]').length===0);
+  await picker.selectOption('auto');
+  await page.waitForFunction(()=>document.documentElement.dataset.valentiaStyleChoice==='auto'&&document.documentElement.dataset.valentiaStyle==='classic');
+  await picker.selectOption('classic');assert.equal(await page.locator('[data-schola-glass-active]').count(),0);
+  assert.equal(await page.locator('#registration-code').inputValue(),code);
+  const teacher=await context.newPage();await teacher.goto(base+'teacher.html');
+  assert.equal(await teacher.locator('[data-schola-glass-active],#valentia-style').count(),0);
+  assert.equal(await teacher.locator('#teacher-password').isVisible(),true);
+  assert.deepEqual(errors,[]);
+  console.log(engine+': Cristal, real offline lazy import, fixed navigation, four widths, unchanged consultation and registration QR, untouched teacher area.');
+ }finally{await context?.close();await browser?.close();if(server&&!disconnected){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}
+})().catch(e=>{console.error(e);process.exitCode=1;});

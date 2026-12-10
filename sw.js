@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc35-pwa-identity';
+const release = '1.0-rc36-cristal';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([
@@ -21,6 +21,15 @@ const assets = new Set([
   'photos/mamea.jpg',
   'photos/probo.jpg',
   'photos/basilica.jpg',
+  'glass/engine.js',
+  'glass/dom-snapshot.js',
+  'glass/surface.js',
+  'glass/runtime.js',
+  'glass/adapter.js',
+  'glass/styles.css',
+  'glass/valentia.css',
+  'glass/LICENSE.txt',
+  'glass/upstream.json',
 ].map(path => new URL(path, scope).href));
 
 self.addEventListener('install', event => {
