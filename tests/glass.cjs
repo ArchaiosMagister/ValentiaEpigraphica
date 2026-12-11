@@ -21,6 +21,8 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   browser=await ({chromium,webkit})[engine].launch({headless:true,...(engine==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}: {})});
   context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,colorScheme:'light'});
   const page=await context.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await fs.mkdir(path.join(root,'glass-screenshots'),{recursive:true});
+  const capture=async name=>page.screenshot({path:path.join(root,'glass-screenshots',engine+'-'+name+'.png'),animations:'disabled'});
   await page.goto(base);
   await page.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.documentElement.dataset.valentiaStyle==='classic'&&!!navigator.serviceWorker.controller);
@@ -40,6 +42,13 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.locator('.device-preparation summary').tap();
   await page.locator('#consult-start').tap();
   const nav=page.locator('body > nav');
+  await page.waitForFunction(()=>document.querySelector('body>nav>[data-valentia-rim-clip]'));
+  const settled=()=>page.waitForFunction(()=>{
+   const n=document.querySelector('body>nav'),s=n.querySelector('button[aria-current="page"]:not([hidden])'),r=n.querySelector('[data-valentia-rim-ring]');if(!s||!r)return false;
+   const a=s.getBoundingClientRect(),b=r.getBoundingClientRect();return Math.abs(a.left-b.left)<2&&Math.abs(a.top-b.top)<2&&Math.abs(a.width-b.width)<1;
+  });
+  await settled();
+  assert.equal(await nav.locator('[data-valentia-rim-clip]').evaluate(n=>n.inert&&n.getAttribute('aria-hidden')==='true'&&getComputedStyle(n).contain.includes('paint')&&getComputedStyle(n).pointerEvents==='none'),true);
   assert.equal(await nav.evaluate(el=>getComputedStyle(el).position),'fixed');
   if(optical){
    await page.waitForFunction(()=>document.querySelector('body > nav').dataset.scholaOpticsReady==='tabs');
@@ -50,6 +59,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await nav.locator('[data-tab=list]').tap();
    assert.equal(await nav.locator('[data-tab=list]').getAttribute('aria-current'),'page');
    assert.equal(await page.locator('.list-item').count(),8);
+   await settled();
+   assert.match(await page.locator('.list-item').first().evaluate(n=>getComputedStyle(n).boxShadow),/inset/);
+   assert.equal(await nav.evaluate(n=>getComputedStyle(n).position),'fixed');
+   if(width===320||width===820)await capture('catalogue-'+width);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+width);
    await nav.locator('[data-tab=route]').tap();
    assert.equal(await nav.locator('[data-tab=route]').getAttribute('aria-current'),'page');
@@ -57,6 +70,23 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   }
   await nav.locator('[data-tab=list]').tap();
   await page.locator('.list-item[data-open="1"]').tap();
+  await page.locator('.inscription-translation summary').tap();
+  assert.equal(await page.locator('.inscription-translation').evaluate(n=>n.open),true);
+  await page.locator('.inscription-translation summary').press('Enter');
+  assert.equal(await page.locator('.inscription-translation').evaluate(n=>n.open),false);
+  await page.locator('#how-it-works').scrollIntoViewIfNeeded();
+  await page.locator('#how-it-works').tap();
+  await page.waitForFunction(()=>document.querySelector('#student-guide').open&&document.documentElement.dataset.valentiaOptics==='suspended'&&!document.querySelector('[data-schola-optics-canvas]'));
+  assert.equal(await page.locator('#student-guide').evaluate(n=>n.contains(document.activeElement)),true);
+  await capture('guide');
+  await page.locator('#close-guide').tap();
+  assert.equal(await page.locator('#how-it-works').evaluate(n=>document.activeElement===n),true);
+  for(const mode of ['dark','oled','light']){
+   await page.locator('#theme').tap();
+   await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,mode);
+   assert.equal(await page.locator('html').getAttribute('data-valentia-style'),'glass');
+   await settled();await capture(mode);
+  }
   assert.ok(await page.locator('#latin-text').isVisible());
   assert.equal(await page.locator('main [data-schola-optics-canvas],dialog [data-schola-optics-canvas]').count(),0);
   await page.locator('#consult-register').tap();
@@ -70,7 +100,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
