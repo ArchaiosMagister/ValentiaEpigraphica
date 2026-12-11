@@ -53,6 +53,38 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await pointer('pointerdown',fl,fy,'touch');await page.waitForFunction(()=>document.querySelector('#valentia-style').hasAttribute('data-valentia-field-glint'));
   await pointer('pointercancel',fl,fy,'touch');await page.waitForFunction(()=>!document.querySelector('[data-valentia-field-glint]'));
   assert.equal(await picker.inputValue(),'glass');await picker.blur();
+  // Real native disclosure: open by keyboard, animate only an inert rim.
+  const prep=page.locator('body > details.device-preparation'),prepSummary=prep.locator(':scope > summary');
+  await prepSummary.scrollIntoViewIfNeeded();
+  await prepSummary.press('Enter');assert.equal(await prep.evaluate(n=>n.open),false);
+  await page.evaluate(()=>{
+   const panel=document.querySelector('body > details.device-preparation');
+   window.__popupAudit=null;
+   const box=n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+   const observer=new MutationObserver(()=>{
+    const clip=panel.querySelector(':scope > [data-valentia-popup-clip]'),ring=clip?.firstElementChild,a=ring?.getAnimations()[0];
+    if(!a)return;
+    const field=panel.querySelector('#valentia-style');
+    window.__popupAudit={panel:box(panel),field:box(field),inert:clip.inert,aria:clip.getAttribute('aria-hidden'),pointer:getComputedStyle(clip).pointerEvents,duration:a.effect.getTiming().duration,transform:getComputedStyle(panel).transform,value:field.value};
+   });observer.observe(panel,{childList:true});
+   window.__stopPopupAudit=()=>observer.disconnect();
+  });
+  await prepSummary.press('Enter');assert.equal(await prep.evaluate(n=>n.open),true);
+  await page.waitForFunction(()=>window.__popupAudit!==null);
+  const pop=await page.evaluate(()=>window.__popupAudit);
+  assert.equal(pop.inert,true);assert.equal(pop.aria,'true');assert.equal(pop.pointer,'none');assert.equal(pop.duration,650);assert.equal(pop.transform,'none');assert.equal(pop.value,'glass');
+  await picker.focus();await page.waitForFunction(()=>!document.querySelector('[data-valentia-popup-clip],[data-valentia-popup-static]'));
+  const settledPopup=await page.evaluate(()=>{
+   const p=document.querySelector('body > details.device-preparation'),f=p.querySelector('#valentia-style');
+   const box=n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+   return {panel:box(p),field:box(f),value:f.value,focused:f===document.activeElement};
+  });
+  assert.deepEqual(settledPopup.panel.slice(2),pop.panel.slice(2));assert.deepEqual(settledPopup.field.slice(2),pop.field.slice(2));
+  assert.ok(Math.abs((settledPopup.field[0]-settledPopup.panel[0])-(pop.field[0]-pop.panel[0]))<.5);
+  assert.ok(Math.abs((settledPopup.field[1]-settledPopup.panel[1])-(pop.field[1]-pop.panel[1]))<.5);
+  assert.equal(settledPopup.focused,true);assert.equal(settledPopup.value,pop.value);
+  await page.evaluate(()=>{window.__stopPopupAudit();delete window.__stopPopupAudit;delete window.__popupAudit;});
+  await picker.blur();
   // Test actual mounted descriptor without invoking any document command.
   const nativePressAudit=await page.evaluate(async path=>{
    const {mountGlassSurface}=await import(path),api=await import(path.replace('surface.js','engine.js'));

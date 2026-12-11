@@ -137,3 +137,19 @@ test('Native GlassInput reflection is limited to the public appearance preferenc
  const r={left:10,top:20,width:200,height:40};assert.deepEqual(fieldLightOffsets(r,10,20),{x:3,y:2});assert.deepEqual(fieldLightOffsets(r,210,60),{x:-3,y:-2});assert.equal(fieldLightOffsets(r,9,40),null);assert.equal(fieldLightOffsets(r,210,61),null);
  const css=text('glass/valentia.css');assert.match(css,/header \.seal\[data-valentia-local-sweep\]::after/);assert.match(css,/animation:valentia-local-sweep 720ms/);
 });
+
+test('GlassPopover: bounded independent axes, original springs and invisible terminal rim',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {popoverRimFrames}=new Function(pref+'\nreturn {popoverRimFrames};')();
+ const morph={openSpeed:14,openDamping:.6,crossSpeed:12,crossDamping:.7,calmSpeed:8,openDelay:.04},calls=[];
+ const step=(state,target,spring,dt)=>{calls.push(spring);state.x+=Math.min(1,dt*spring.omega)*(target-state.x);};
+ const a={width:160,height:24},p={width:320,height:200},frames=popoverRimFrames(step,morph,p,a);
+ assert.equal(frames.length,41);assert.deepEqual(frames[0],{transform:'scale(0.50000,0.12000)',opacity:0});
+ assert.deepEqual(frames.at(-1),{transform:'scale(1,1)',opacity:0});
+ assert.ok(frames.some(f=>f.opacity>0));assert.ok(frames.every(f=>f.opacity>=0&&f.opacity<=.8));
+ assert.deepEqual(calls.slice(0,3),[{omega:14,zeta:.6},{omega:12,zeta:.7},{omega:8,zeta:1}]);
+ for(const f of frames){const m=f.transform.match(/^scale\(([\d.]+),([\d.]+)\)$/);assert.ok(m&&+m[1]>=.5&&+m[1]<=1&&+m[2]>=.12&&+m[2]<=1);}
+ assert.equal(popoverRimFrames(step,morph,{width:200,height:320},a)[0].transform,'scale(0.80000,0.07500)');
+ assert.deepEqual(popoverRimFrames(step,morph,{width:0,height:200},a),[]);
+ assert.deepEqual(popoverRimFrames(step,null,p,a),[]);
+});
