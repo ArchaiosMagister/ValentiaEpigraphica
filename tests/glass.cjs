@@ -39,6 +39,34 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.waitForFunction(()=>['webgl','fallback'].includes(document.documentElement.dataset.valentiaOptics),{},{timeout:30000});
   const optical=await page.locator('html').getAttribute('data-valentia-optics')==='webgl';
   if(engine==='chromium')assert.equal(optical,true);
+  // Test actual mounted descriptor without invoking any document command.
+  const nativePressAudit=await page.evaluate(async path=>{
+   const {mountGlassSurface}=await import(path),api=await import(path.replace('surface.js','engine.js'));
+   const button=document.createElement('button');button.type='button';button.textContent='Óptica';
+   Object.assign(button.style,{position:'fixed',left:'60px',top:'60px',width:'44px',height:'44px',zIndex:'9999'});
+   document.body.append(button);let view,wakes=0,clicks=0;
+   button.addEventListener('click',()=>clicks++);
+   const engine={resolveColor:()=>[245,245,245,1],add:v=>{view=v;},remove(){},wake(){wakes++;},light(){}};
+   const session=mountGlassSurface(button,'button',engine,api,{drawDom(){},drawAround(){}},{captureRoot:button,theme:()=> 'light'});
+   if(!session)throw Error('native press surface not mounted');
+   const event=(target,type,id,extra={})=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'mouse',pointerId:id,isPrimary:true,button:0,buttons:1,...extra}));
+   const settle=()=>{for(let i=0;i<120;i++)view.step(1/60,false);};
+   try{
+    view.visible=true;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const initial=view.lens(true),rect=button.getBoundingClientRect(),before=wakes;
+    for(let i=0;i<30;i++)event(window,'pointerup',i,{buttons:0});
+    event(button,'pointerdown',1,{button:2});event(button,'pointerdown',2,{isPrimary:false});
+    const idle=wakes===before;
+    event(button,'pointerdown',1,{pointerType:'touch'});settle();const pressed=view.lens(true),started=wakes;
+    event(window,'pointercancel',9);event(button,'pointerdown',1,{pointerType:'touch'});
+    const unrelated=wakes===started;settle();const retained=view.lens(true);
+    event(window,'pointercancel',1,{pointerType:'touch',buttons:0});settle();const rest=view.lens(true);
+    const ended=wakes;event(window,'pointerup',1,{buttons:0});const repeat=wakes===ended;
+    button.click();const after=button.getBoundingClientRect();
+    return {idle,unrelated,repeat,pressed:pressed.hx>initial.hx+.3,held:Math.abs(pressed.hx-retained.hx)<.01,settled:Math.abs(rest.hx-initial.hx)<.01,fixed:rect.x===after.x&&rect.y===after.y&&rect.width===after.width&&rect.height===after.height,native:clicks===1&&button.textContent==='Óptica'};
+   }finally{session.dispose();button.remove();}
+  },base+'glass/surface.js');
+  assert.deepEqual(nativePressAudit,{idle:true,unrelated:true,repeat:true,pressed:true,held:true,settled:true,fixed:true,native:true});
   await page.locator('.device-preparation summary').tap();
   await page.locator('#consult-start').tap();
   const nav=page.locator('body > nav');
