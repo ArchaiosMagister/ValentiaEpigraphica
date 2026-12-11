@@ -183,7 +183,7 @@ export function mountValentiaGlass(picker){
    if(item){if(item.opacity!==opacity){item.opacity=opacity;host.style.setProperty('--ve-optical-alpha',String(opacity));}continue;}
    const saved=vars(host,['--ve-optical-alpha','--glass-selected']);
    host.style.setProperty('--ve-optical-alpha',String(opacity));host.style.setProperty('--glass-selected','var(--stone)');
-   try{const stop=session.register(host,kind,{theme:opticalTheme,palette,captureRoot:host,cardMaterial:kind==='panel'});host.dataset.valentiaOpticalTheme=theme();records.set(host,{stop,vars:saved,opacity});changed=true;}catch{restore(host,saved);}
+   try{const stop=session.register(host,kind,{theme:opticalTheme,palette,captureRoot:host,cardMaterial:kind==='panel',touchFeedback:kind==='button'});host.dataset.valentiaOpticalTheme=theme();records.set(host,{stop,vars:saved,opacity});changed=true;}catch{restore(host,saved);}
   }
   if(records.size){if(changed||!enabled){enabled=true;session.setEnabled(true);}}
   else{stopOptics();root.dataset.valentiaOptics='fallback';}
