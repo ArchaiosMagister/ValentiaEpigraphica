@@ -19,8 +19,10 @@
  }
  html[data-valentia-style="glass"] body>nav>button[aria-current=page]{box-shadow:inset 0 1px 0 var(--ve-shine),inset 0 0 0 1px var(--bronze)}
  html[data-valentia-style="glass"] .list-item{
-  border-radius:14px;box-shadow:inset 0 1px 0 var(--ve-shine),0 5px 16px var(--ve-depth);
+  border-radius:14px;box-shadow:inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .08),0 26.4px 55.9px rgb(0 0 0 / .08);
  }
+ html[data-theme="dark"][data-valentia-style="glass"] .list-item{box-shadow:inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .14),0 26.4px 55.9px rgb(0 0 0 / .12)}
+ html[data-theme="oled"][data-valentia-style="glass"] .list-item{box-shadow:inset 0 1px 0 var(--ve-shine),0 1px 8px rgb(0 0 0 / .2)}
  html[data-valentia-style="glass"] :is(.consultation-banner,.device-preparation,#student-guide[open]){
   border-radius:14px;box-shadow:inset 0 1px 0 var(--ve-shine),0 7px 22px var(--ve-depth);
  }
@@ -40,6 +42,10 @@
   position:absolute;z-index:-1;pointer-events:none;width:0;height:0;
   max-width:calc(100% + 28px);max-height:calc(100% + 48px);opacity:var(--ve-optical-alpha,0);
  }
+ /* Native fills remain visible during synchronous theme transitions. */
+ html:not([data-theme="dark"],[data-theme="oled"]) :is([data-valentia-optical-theme="dark"],[data-valentia-optical-theme="oled"])>[data-schola-optics-canvas],
+ html[data-theme="dark"] :is([data-valentia-optical-theme="light"],[data-valentia-optical-theme="oled"])>[data-schola-optics-canvas],
+ html[data-theme="oled"] :is([data-valentia-optical-theme="light"],[data-valentia-optical-theme="dark"])>[data-schola-optics-canvas]{visibility:hidden!important}
  html[data-valentia-style="glass"] body>nav>[data-valentia-rim-clip]{
   display:block;position:absolute;inset:0;min-width:0;min-height:0;
   overflow:hidden;overflow:clip;contain:paint;pointer-events:none;z-index:2;
