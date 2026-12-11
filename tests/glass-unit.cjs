@@ -128,3 +128,12 @@ test('GlassDialog original solo anima el contorno de la guía pública',()=>{
  assert.ok(frames.some(f=>f.transform==='scale(1.00752)'));assert.ok(frames.every(f=>f.opacity>=0&&f.opacity<=1));
  assert.doesNotMatch(text('glass/valentia.css'),/#student-guide\[open\]\{[^}]*animation:/);
 });
+
+test('Native GlassInput reflection is limited to the public appearance preference',()=>{
+ const source=text('glass/adapter.js');const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {isNativeGlassField,fieldLightOffsets}=new Function(pref+'\nreturn {isNativeGlassField,fieldLightOffsets};')();
+ const native={matches:s=>s==='details.device-preparation[open] select#valentia-style:not([multiple]):not([size])'};
+ assert.equal(isNativeGlassField(native),true);assert.equal(isNativeGlassField({matches:()=>false}),false);assert.equal(isNativeGlassField(null),false);
+ const r={left:10,top:20,width:200,height:40};assert.deepEqual(fieldLightOffsets(r,10,20),{x:3,y:2});assert.deepEqual(fieldLightOffsets(r,210,60),{x:-3,y:-2});assert.equal(fieldLightOffsets(r,9,40),null);assert.equal(fieldLightOffsets(r,210,61),null);
+ const css=text('glass/valentia.css');assert.match(css,/header \.seal\[data-valentia-local-sweep\]::after/);assert.match(css,/animation:valentia-local-sweep 720ms/);
+});
