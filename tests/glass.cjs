@@ -53,6 +53,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   if(optical){
    await page.waitForFunction(()=>document.querySelector('body > nav').dataset.scholaOpticsReady==='tabs');
    assert.ok(await nav.locator(':scope > canvas').evaluate(canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3&&v>12)));
+   const guard=await nav.locator(':scope > canvas').evaluate(canvas=>{const root=document.documentElement,old=root.dataset.theme;try{root.dataset.theme='oled';return getComputedStyle(canvas).visibility==='hidden';}finally{root.dataset.theme=old;}});assert.equal(guard,true);
   }
   for(const width of [320,390,820,1180]){
    await page.setViewportSize({width,height:844});
@@ -62,6 +63,15 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await settled();
    assert.match(await page.locator('.list-item').first().evaluate(n=>getComputedStyle(n).boxShadow),/inset/);
    assert.equal(await nav.evaluate(n=>getComputedStyle(n).position),'fixed');
+   if(width===820&&optical){
+    await page.waitForFunction(()=>[...document.querySelectorAll('#main .list-item[data-schola-optics-ready="surface"] > canvas')].some(c=>{
+     if(c.width<2||c.height<2)return false;return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>12);
+    }),null,{timeout:30000});
+   }
+   const bounded=await page.evaluate(()=>{
+    const hosts=[...document.querySelectorAll('#main [data-schola-optics-host]')],all=document.querySelectorAll('[data-schola-optics-host]');
+    return hosts.length<=2&&all.length<=5&&hosts.every(n=>n.matches('button.list-item[data-open]')&&n.querySelector('[aria-label="Consultar inscripción"]')&&!n.querySelector('input,form,img,svg'));
+   });assert.equal(bounded,true);
    if(width===320||width===820)await capture('catalogue-'+width);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+width);
    await nav.locator('[data-tab=route]').tap();
@@ -89,7 +99,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await page.locator('#theme').tap();
    await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,mode);
    assert.equal(await page.locator('html').getAttribute('data-valentia-style'),'glass');
-   await settled();await capture(mode);
+   await settled();await page.waitForFunction(mode=>[...document.querySelectorAll('[data-valentia-optical-theme]')].every(n=>n.dataset.valentiaOpticalTheme===mode),mode);await capture(mode);
   }
   assert.ok(await page.locator('#latin-text').isVisible());
   assert.equal(await page.locator('main [data-schola-optics-canvas],dialog [data-schola-optics-canvas]').count(),0);

@@ -10,7 +10,13 @@ export function readStyle(storage){
 export function wantsGlass(choice,{supported=true,motion=false,transparency=false,contrast=false,forced=false}={}){
  return MODES.has(choice)&&choice!=='classic'&&supported&&!transparency&&!contrast&&!forced&&(choice==='glass'||!motion);
 }
-export const MAX_OPTICS=5,MAX_MOTIONS=5;
+export const MAX_OPTICS=5,MAX_MOTIONS=5,MAX_CARDS=2;
+// Only the public catalogue in consultation mode. No registered-pupil
+// progress, detail pages, maps, inputs or QR can acquire a card lens.
+export function publicCards(main,nav){
+ if(!main?.querySelector(':scope > .consultation-banner')||!nav?.querySelector('button[data-tab="list"][aria-current="page"]'))return [];
+ return [...main.querySelectorAll(':scope > button.list-item[data-open]')].filter(n=>!n.querySelector('input,textarea,select,form,canvas:not([data-schola-optics-canvas]),img,svg,iframe,[contenteditable]')&&n.querySelector('[aria-label="Consultar inscripción"]'));
+}
 const COMMANDS='#theme,#how-it-works,#install-app,#check-device';
 const BUTTONS=COMMANDS+',body>nav>button,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done';
 const RIM_VARS=['--ve-rim-x','--ve-rim-y','--ve-rim-w','--ve-rim-h','--ve-rim-radius'];
@@ -28,11 +34,22 @@ export function bronzeTexture(theme){
  }
  return Object.freeze({drawDom(ctx,_root,{origin}){paint(ctx,origin);},drawAround(ctx,_root,box,reach){paint(ctx,box,Math.max(0,Number.isFinite(reach)?reach:0));}});
 }
-const rgb=value=>{
- const m=/^rgba?\(([^)]+)\)$/.exec(String(value));if(!m)return null;
- const n=m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
- return n.length>=3&&n.every(Number.isFinite)&&n.slice(0,3).every(v=>v>=0&&v<=255)?[...n.slice(0,3),n[3]??1]:null;
-};
+export function parseComputedColor(value){
+ if(value==='transparent')return [0,0,0,0];
+ const match=/^(rgba?|color)\(([^)]+)\)$/i.exec(String(value).trim());if(!match)return null;
+ let body=match[2].trim(),scale=1;
+ if(match[1].toLowerCase()==='color'){
+  if(!/^srgb\s+/i.test(body))return null;
+  body=body.replace(/^srgb\s+/i,'');scale=255;
+ }
+ const parts=body.split(/[\s,\/]+/).filter(Boolean);
+ if(parts.length!==3&&parts.length!==4)return null;
+ const component=(v,limit)=>v.endsWith('%')?Number(v.slice(0,-1))*limit/100:Number(v);
+ const channels=parts.slice(0,3).map(v=>component(v,scale===255?1:255)*scale);
+ const alpha=parts.length===4?component(parts[3],1):1;
+ return channels.every(v=>Number.isFinite(v)&&v>=0&&v<=255)&&Number.isFinite(alpha)&&alpha>=0&&alpha<=1?[...channels,alpha]:null;
+}
+const rgb=parseComputedColor;
 const luminance=color=>color.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
 export function contrastRatio(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 export function opticalAlpha(ink,background){
@@ -95,10 +112,10 @@ export function mountValentiaGlass(picker){
   return base;
  }
  function alpha(host,kind){
-  const nodes=kind==='filters'?[...host.querySelectorAll('button:not([hidden])')]:[host];
+  const nodes=kind==='filters'?[...host.querySelectorAll('button:not([hidden])')]:kind==='panel'?[host,...host.querySelectorAll('.number,.list-title,strong,small,.muted')]:[host];
   return Math.min(...nodes.map(n=>opticalAlpha(rgb(getComputedStyle(n).color),solidBackground(n))));
  }
- function release(host){const item=records.get(host);if(!item)return;item.stop();restore(host,item.vars);records.delete(host);}
+ function release(host){const item=records.get(host);if(!item)return;item.stop();delete host.dataset.valentiaOpticalTheme;restore(host,item.vars);records.delete(host);}
  function stopOptics(){if(enabled||records.size)session.setEnabled(false);enabled=false;for(const host of [...records.keys()])release(host);}
  function selected(){const nodes=nav?.querySelectorAll('button[aria-current="page"]:not([hidden])');return nodes?.length===1?nodes[0]:null;}
  function updateOptics(){
@@ -106,12 +123,13 @@ export function mountValentiaGlass(picker){
    stopOptics();root.dataset.valentiaOptics=motion.matches?'fallback':'suspended';return;
   }
   if(themeKey!==theme()){stopOptics();themeKey=theme();}
-  const options=[{host:nav,kind:'filters'},...[...doc.querySelectorAll(COMMANDS)].map(host=>({host,kind:'button'}))],next=[];
+  const cards=publicCards(main,nav).filter(host=>!animations.has(host)&&rect(host)).slice(0,MAX_CARDS);
+  const options=[{host:nav,kind:'filters'},...cards.map(host=>({host,kind:'panel'})),...[...doc.querySelectorAll(COMMANDS)].map(host=>({host,kind:'button'}))],next=[];
   for(const item of options){
    if(next.length>=MAX_OPTICS)break;
-   // Stable shell only. The original filter renderer is scoped to the
-   // fixed nav; all main content remains ordinary HTML/CSS.
-   if(!rect(item.host)||item.host.matches(':disabled,[aria-disabled="true"]')||item.kind==='filters'&&!selected())continue;
+   // Stable shell and allowlisted public catalogue. Keep controls native.
+   const r=rect(item.host);
+   if(!r||item.kind==='panel'&&(r.width>920||r.height>180||r.width*r.height>140000)||item.host.matches(':disabled,[aria-disabled="true"]')||item.kind==='filters'&&!selected())continue;
    const opacity=alpha(item.host,item.kind);
    if(!Number.isFinite(opacity)||opacity<.04)continue;
    next.push({...item,opacity});
@@ -120,11 +138,12 @@ export function mountValentiaGlass(picker){
   for(const host of [...records.keys()])if(!keep.has(host))release(host);
   let changed=false;
   for(const {host,kind,opacity} of next){
+   if(records.has(host)&&host.hasAttribute('data-schola-optics-host')&&!host.querySelector(':scope > [data-schola-optics-canvas]'))release(host);
    const item=records.get(host);
    if(item){if(item.opacity!==opacity){item.opacity=opacity;host.style.setProperty('--ve-optical-alpha',String(opacity));}continue;}
    const saved=vars(host,['--ve-optical-alpha','--glass-selected']);
    host.style.setProperty('--ve-optical-alpha',String(opacity));host.style.setProperty('--glass-selected','var(--stone)');
-   try{const stop=session.register(host,kind,{theme:opticalTheme,palette,captureRoot:host});records.set(host,{stop,vars:saved,opacity});changed=true;}catch{restore(host,saved);}
+   try{const stop=session.register(host,kind,{theme:opticalTheme,palette,captureRoot:host,cardMaterial:kind==='panel'});host.dataset.valentiaOpticalTheme=theme();records.set(host,{stop,vars:saved,opacity});changed=true;}catch{restore(host,saved);}
   }
   if(records.size){if(changed||!enabled){enabled=true;session.setEnabled(true);}}
   else{stopOptics();root.dataset.valentiaOptics='fallback';}
@@ -145,6 +164,7 @@ export function mountValentiaGlass(picker){
    rim={clip,ring,vars:vars(nav,RIM_VARS),box:null,button:null,theme:'',animation:null};
    nav.dataset.valentiaRim='';nav.append(clip);
   }
+  if(rim.clip.parentElement!==nav)nav.append(rim.clip);
   if(resized||rim.button!==button||rim.theme!==theme()||!rim.box||box.some((v,i)=>Math.abs(v-rim.box[i])>.5)){
    rim.animation?.cancel();rim.animation=null;
    for(let i=0;i<4;i++)nav.style.setProperty(RIM_VARS[i],box[i].toFixed(2)+'px');
@@ -163,7 +183,7 @@ export function mountValentiaGlass(picker){
   try{
    const a=node.animate(arriveFrames(engine.stepSpring,engine.SPRINGS.press,{translate}),{duration:420,easing:'linear',fill:'none'});
    animations.set(node,a);node.dataset.valentiaMotion=kind;
-   a.finished.catch(()=>{}).finally(()=>{if(animations.get(node)===a){animations.delete(node);delete node.dataset.valentiaMotion;}});
+   a.finished.catch(()=>{}).finally(()=>{if(animations.get(node)===a){animations.delete(node);delete node.dataset.valentiaMotion;}schedule();});
   }catch{}
  }
  function removeGleam(){if(gleamFrame)cancelAnimationFrame(gleamFrame);gleamFrame=0;point=null;if(gleam){restore(gleam.node,gleam.vars);delete gleam.node.dataset.valentiaGleam;gleam=null;}}

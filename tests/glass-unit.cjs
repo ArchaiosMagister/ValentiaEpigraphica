@@ -49,3 +49,18 @@ test('bronze material never reads identity, photographs, or exercise DOM',()=>{
  assert.match(css,/contain:paint;pointer-events:none/);
  assert.match(css,/opacity:var\(--ve-optical-alpha,0\)/);
 });
+
+test('Public catalogue only, radial card profile and valid CSSOM colors',()=>{
+ const source=text('glass/adapter.js');
+ const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {publicCards,parseComputedColor,MAX_CARDS}=new Function(pref+'\nreturn {publicCards,parseComputedColor,MAX_CARDS};')();
+ const good={querySelector:s=>s==='[aria-label="Consultar inscripción"]'?{}:null},bad={querySelector:()=>null};
+ const nav={querySelector:()=>({})},main={querySelector:()=>({}),querySelectorAll:()=>[good,bad]};
+ assert.deepEqual(publicCards(main,nav),[good]);assert.deepEqual(publicCards({...main,querySelector:()=>null},nav),[]);
+ assert.deepEqual(publicCards(main,{querySelector:()=>null}),[]);assert.equal(MAX_CARDS,2);
+ assert.deepEqual(parseComputedColor('color(srgb 0.2 0.4 0.6 / 1)'),[51,102,153,1]);assert.equal(parseComputedColor('rgb(0 0 0 / 2)'),null);
+ const surface=text('glass/surface.js'),profile=surface.slice(surface.indexOf('export function glassCardMaterial'),surface.indexOf('export function mountGlassSurface')).replaceAll('export ','');
+ const {glassCardMaterial,readCardCorners}=new Function(profile+'\nreturn {glassCardMaterial,readCardCorners};')();
+ assert.equal(glassCardMaterial().refraction.radial,.065);assert.equal(glassCardMaterial(true).refraction.frost,.62);
+ assert.deepEqual(readCardCorners({borderTopLeftRadius:'12px',borderTopRightRadius:'20px',borderBottomRightRadius:'24px',borderBottomLeftRadius:'16px'},240,120,12),[12,20,24,16]);
+});
