@@ -84,6 +84,14 @@ export function arriveFrames(step,spring,{translate=false,seconds=.42}={}){
 // actionable links, a form, media, or a private document/QR.
 export const DISCLOSURE_SPRING=Object.freeze({omega:Math.sqrt(300),zeta:20/(2*Math.sqrt(300))});
 export const TOAST_ARRIVE=Object.freeze({omega:16,zeta:.6});
+// GlassDialog IN, upstream bd3f621. Only the public guide's rim moves.
+export const DIALOG_ARRIVE=Object.freeze([0,.094,.303,.54,.752,.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,.993,.991,.991,.993,.995,1]);
+export function dialogRimFrames(){
+ return DIALOG_ARRIVE.map((x,i)=>{
+  const t=i/(DIALOG_ARRIVE.length-1);
+  return {transform:'scale('+(.92+.08*x).toFixed(5)+')',opacity:Math.min(1,t*3)*Math.min(1,(1-t)*3)};
+ });
+}
 export function readOnlyDisclosure(details){
  return Boolean(details?.matches('details')&&!details.querySelector('input,textarea,select,button,a[href],form,details,canvas,iframe,img,svg,[contenteditable],[tabindex],[role="button"],[role="textbox"],[aria-live]'));
 }
@@ -111,6 +119,23 @@ export function mountValentiaGlass(picker){
   mount:(host,kind,gpu,api,_snapshot,options)=>mountGlassSurface(host,kind,gpu,api,texture,{...options,captureRoot:host})});
  let active=false,enabled=false,disposed=false,frame=0,engine=null,enginePromise=null,curves=null,rim=null,viewport='',themeKey='',listKey=null,guideWasOpen=false,gleam=null,gleamFrame=0,point=null;
  const moving=()=>active&&!motion.matches&&!doc.hidden;
+ let guideRim=null;
+ function clearGuideRim(){
+  const item=guideRim;if(!item)return;
+  guideRim=null;item.animation?.cancel();item.clip.remove();
+ }
+ function animateGuideRim(){
+  if(!moving()||!guide?.open||guideRim||!guide.animate||guide.querySelector('.guide-content')?.scrollTop>0)return;
+  const p=rect(guide);if(!p||p.height>960||p.width>720||p.width*p.height>640000||getComputedStyle(guide).position==='static')return;
+  const clip=doc.createElement('span'),ring=doc.createElement('span');
+  clip.dataset.valentiaDialogClip='';ring.dataset.valentiaDialogRing='';
+  clip.inert=true;clip.setAttribute('aria-hidden','true');clip.append(ring);guide.append(clip);
+  const item={clip,animation:null,theme:theme()};guideRim=item;
+  try{
+   const a=ring.animate(dialogRimFrames(),{duration:600,easing:'linear',fill:'none'});item.animation=a;
+   a.finished.catch(()=>{}).finally(()=>{if(guideRim===item)clearGuideRim();});
+  }catch{clearGuideRim();}
+ }
  function vars(node,names){return names.map(n=>[n,node.style.getPropertyValue(n),node.style.getPropertyPriority(n)]);}
  function restore(node,items){for(const [n,v,p] of items){if(v)node.style.setProperty(n,v,p);else node.style.removeProperty(n);}}
 
@@ -217,7 +242,7 @@ export function mountValentiaGlass(picker){
   }
  }
  function cancel(node){const a=animations.get(node);if(!a)return;animations.delete(node);a.cancel();delete node.dataset.valentiaMotion;}
- function cancelAll(){stopDisclosure();for(const node of [...animations.keys()])cancel(node);rim?.animation?.cancel();}
+ function cancelAll(){clearGuideRim();stopDisclosure();for(const node of [...animations.keys()])cancel(node);rim?.animation?.cancel();}
  function animate(node,kind,translate=false){
   if(!moving()||!engine||!node.animate||!rect(node)||animations.size>=MAX_MOTIONS||node.contains(doc.activeElement)||node.closest('form,#map,#recovery-dialog,#photo-viewer,.registration-card')||node.querySelector('input,textarea,canvas,iframe,img,form,.result-qr')||[...animations.keys()].some(n=>n===node||n.contains(node)||node.contains(n)))return;
   try{
@@ -256,7 +281,7 @@ export function mountValentiaGlass(picker){
   active=requested();root.dataset.valentiaStyleChoice=choice;root.dataset.valentiaStyle=active?'glass':'classic';if(picker.value!==choice)picker.value=choice;
   if(!active||doc.hidden){
    stopOptics();cancelAll();removeRim();removeGleam();if(curves){restore(root,curves);curves=null;}
-   root.dataset.valentiaOptics='classic';themeKey='';listKey=null;guideWasOpen=false;return;
+   root.dataset.valentiaOptics='classic';themeKey='';listKey=null;guideWasOpen=!!guide?.open;return;
   }
   if(disclosure&&!disclosure.node.isConnected)stopDisclosure();
   if(motion.matches){cancelAll();removeGleam();}
@@ -267,7 +292,8 @@ export function mountValentiaGlass(picker){
    listKey=first;
    if(first)for(const card of [...main.querySelectorAll('.list-item')].filter(n=>rect(n)).slice(0,4))animate(card,'catalogue',true);
   }
-  if(guide?.open&&!guideWasOpen)animate(guide.querySelector('.guide-content'),'guide');
+  if(guideRim&&(!guide?.open||guideRim.theme!==theme()||guideRim.clip.parentNode!==guide))clearGuideRim();
+  if(guide?.open&&!guideWasOpen){stopOptics();animateGuideRim();}
   guideWasOpen=!!guide?.open;
   updateRim();updateOptics();
  }
@@ -297,12 +323,14 @@ export function mountValentiaGlass(picker){
   if(details.open&&time!==undefined&&performance.now()-time<650)for(const node of [...details.children].filter(n=>n.matches('p')).slice(0,2))animate(node,'disclosure');
   schedule();
  },{signal,capture:true});
- function interrupt(event){if(disclosure?.node.contains(event.target)&&!event.target.closest('summary'))stopDisclosure();for(const node of [...animations.keys()])if(node.contains(event.target))cancel(node);schedule();}
+ function interrupt(event){if(guideRim&&guide.contains(event.target))clearGuideRim();if(disclosure?.node.contains(event.target)&&!event.target.closest('summary'))stopDisclosure();for(const node of [...animations.keys()])if(node.contains(event.target))cancel(node);schedule();}
+ doc.addEventListener('close',event=>{if(event.target===guide){clearGuideRim();schedule();}},{signal,capture:true});
+ doc.addEventListener('scroll',event=>{if(guideRim&&(event.target===guide||guide.contains(event.target)))clearGuideRim();},{signal,capture:true,passive:true});
  doc.addEventListener('focusin',interrupt,{signal,capture:true});doc.addEventListener('focusout',schedule,{signal,capture:true});doc.addEventListener('pointerdown',interrupt,{signal,capture:true,passive:true});
  for(const type of ['pointerover','pointermove','pointerdown'])doc.addEventListener(type,follow,{signal,capture:true,passive:true});
  for(const type of ['pointerout','pointerup','pointercancel'])doc.addEventListener(type,leave,{signal,capture:true,passive:true});
- window.addEventListener('resize',()=>{stopDisclosure();rim?.animation?.cancel();schedule();},{signal,passive:true});
- window.addEventListener('scroll',schedule,{signal,passive:true});window.addEventListener('blur',removeGleam,{signal});doc.addEventListener('visibilitychange',schedule,{signal});
+ window.addEventListener('resize',()=>{clearGuideRim();stopDisclosure();rim?.animation?.cancel();schedule();},{signal,passive:true});
+ window.addEventListener('scroll',schedule,{signal,passive:true});window.addEventListener('blur',()=>{clearGuideRim();removeGleam();},{signal});doc.addEventListener('visibilitychange',schedule,{signal});
  window.addEventListener('storage',event=>{if(event.key===STYLE_KEY){try{choice=readStyle(localStorage);}catch{}schedule();}},{signal});
  window.addEventListener('pagehide',()=>{stopOptics();cancelAll();removeRim();removeGleam();},{signal});
  window.addEventListener('pageshow',()=>{try{choice=readStyle(localStorage);}catch{}schedule();},{signal});
