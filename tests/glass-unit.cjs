@@ -117,3 +117,14 @@ test('short touch candidates retain identity and cancel on drag or boundary',()=
  tap.begin(1,20,20,rect);tap.cancel();assert.equal(tap.finish(1,20,20,rect),false);
  tap.begin(1,NaN,20,rect);assert.equal(tap.finish(1,20,20,rect),false);
 });
+
+test('GlassDialog original solo anima el contorno de la guía pública',()=>{
+ const source=text('glass/adapter.js');
+ const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {DIALOG_ARRIVE,dialogRimFrames}=new Function(pref+'\nreturn {DIALOG_ARRIVE,dialogRimFrames};')();
+ assert.deepEqual(DIALOG_ARRIVE,[0,.094,.303,.54,.752,.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,.993,.991,.991,.993,.995,1]);
+ const frames=dialogRimFrames();assert.equal(frames.length,21);
+ assert.deepEqual(frames[0],{transform:'scale(0.92000)',opacity:0});assert.deepEqual(frames.at(-1),{transform:'scale(1.00000)',opacity:0});
+ assert.ok(frames.some(f=>f.transform==='scale(1.00752)'));assert.ok(frames.every(f=>f.opacity>=0&&f.opacity<=1));
+ assert.doesNotMatch(text('glass/valentia.css'),/#student-guide\[open\]\{[^}]*animation:/);
+});

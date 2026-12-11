@@ -151,12 +151,36 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.waitForFunction(selector=>!document.querySelector(selector).hasAttribute('data-valentia-disclosure'),'.inscription-translation');
   await page.evaluate(()=>{window.__stopDisclosureAudit();delete window.__stopDisclosureAudit;delete window.__disclosureAudit;});
   await page.locator('#how-it-works').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>{
+   const guide=document.querySelector('#student-guide');
+   window.__guideAudit=null;
+   const observer=new MutationObserver(()=>{
+    const clip=guide.querySelector(':scope > [data-valentia-dialog-clip]'),ring=clip?.querySelector('[data-valentia-dialog-ring]'),a=ring?.getAnimations()[0];
+    if(!clip||!a)return;
+    const s=getComputedStyle(guide),r=guide.getBoundingClientRect();
+    window.__guideAudit={inert:clip.inert,aria:clip.getAttribute('aria-hidden'),pointer:getComputedStyle(clip).pointerEvents,contained:getComputedStyle(clip).contain.includes('paint'),duration:a.effect.getTiming().duration,transform:s.transform,opacity:s.opacity,focused:guide.contains(document.activeElement),w:r.width,h:r.height};
+   });observer.observe(guide,{childList:true});
+   window.__stopGuideAudit=()=>observer.disconnect();
+  });
   await page.locator('#how-it-works').tap();
   await page.waitForFunction(()=>document.querySelector('#student-guide').open&&document.documentElement.dataset.valentiaOptics==='suspended'&&!document.querySelector('[data-schola-optics-canvas]'));
   assert.equal(await page.locator('#student-guide').evaluate(n=>n.contains(document.activeElement)),true);
+  await page.waitForFunction(()=>window.__guideAudit!==null);
+  const {w,h,...guideAudit}=await page.evaluate(()=>window.__guideAudit);
+  assert.deepEqual(guideAudit,{inert:true,aria:'true',pointer:'none',contained:true,duration:600,transform:'none',opacity:'1',focused:true});
+  await page.waitForFunction(()=>!document.querySelector('[data-valentia-dialog-clip]'));
+  assert.deepEqual(await page.locator('#student-guide').evaluate(n=>{const r=n.getBoundingClientRect();return [r.width,r.height];}),[w,h]);
+  await page.evaluate(()=>{window.__stopGuideAudit();delete window.__stopGuideAudit;delete window.__guideAudit;});
   await capture('guide');
   await page.locator('#close-guide').tap();
   assert.equal(await page.locator('#how-it-works').evaluate(n=>document.activeElement===n),true);
+  assert.equal(await page.locator('[data-valentia-dialog-clip]').count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#how-it-works').tap();
+  await page.waitForFunction(()=>document.querySelector('#student-guide').open);
+  assert.equal(await page.locator('[data-valentia-dialog-clip]').count(),0);
+  await page.locator('#close-guide').tap();
+  await page.emulateMedia({reducedMotion:'no-preference'});
   // Style activation/navigation must leave the complete original record
   // untouched. The explicit native theme action below legitimately persists
   // an empty default record on a fresh device.
