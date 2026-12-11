@@ -64,3 +64,21 @@ test('Public catalogue only, radial card profile and valid CSSOM colors',()=>{
  assert.equal(glassCardMaterial().refraction.radial,.065);assert.equal(glassCardMaterial(true).refraction.frost,.62);
  assert.deepEqual(readCardCorners({borderTopLeftRadius:'12px',borderTopRightRadius:'20px',borderBottomRightRadius:'24px',borderBottomLeftRadius:'16px'},240,120,12),[12,20,24,16]);
 });
+
+
+test('Native read-only accordion uses the measured GlassAccordion spring',()=>{
+ const source=text('glass/adapter.js');
+ const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {DISCLOSURE_SPRING,TOAST_ARRIVE,readOnlyDisclosure,disclosureCurve}=new Function(pref+'\nreturn {DISCLOSURE_SPRING,TOAST_ARRIVE,readOnlyDisclosure,disclosureCurve};')();
+ assert.equal(DISCLOSURE_SPRING.omega,Math.sqrt(300));
+ assert.equal(DISCLOSURE_SPRING.zeta,20/(2*Math.sqrt(300)));
+ assert.deepEqual(TOAST_ARRIVE,{omega:16,zeta:.6});
+ const node={matches:s=>s==='details',querySelector:()=>null};
+ assert.equal(readOnlyDisclosure(node),true);assert.equal(readOnlyDisclosure({...node,querySelector:()=>({})}),false);
+ assert.equal(readOnlyDisclosure({...node,matches:()=>false}),false);assert.equal(readOnlyDisclosure(null),false);
+ let ticks=0;const curve=disclosureCurve((state,target,spring,dt)=>{assert.equal(spring,DISCLOSURE_SPRING);assert.ok(dt>0);state.x=++ticks===1?-.3:1.6},4);
+ assert.equal(curve,'linear(0.00000,0.00000,1.11000,1.11000,1)');
+ const css=text('glass/valentia.css');
+ assert.ok(css.includes('details[data-valentia-disclosure="native"]::details-content'));
+ assert.ok(css.includes('interpolate-size:allow-keywords'));
+});

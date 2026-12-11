@@ -57,6 +57,13 @@
   border:1px solid var(--ve-shine);box-shadow:inset 0 1px 1px var(--ve-shine),0 0 0 1px var(--ve-rim);
  }
  @media(prefers-reduced-motion:no-preference){
+  html[data-valentia-style="glass"] #student-guide[open]{
+   animation:ve-guide-arrive 600ms linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1);
+  }
+  @keyframes ve-guide-arrive{
+   from{opacity:.90;box-shadow:inset 0 1px 0 var(--ve-shine),0 2px 6px var(--ve-depth)}
+   to{opacity:1;box-shadow:inset 0 1px 0 var(--ve-shine),0 7px 22px var(--ve-depth)}
+  }
   html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host]){
    transition:scale .34s var(--ve-press-spring,cubic-bezier(.2,.8,.2,1.15)),box-shadow .24s ease;
   }
@@ -67,6 +74,16 @@
   }
   html[data-valentia-style="glass"] #valentia-style{outline-offset:0;transition:outline-offset .34s var(--ve-press-spring,ease)}
   html[data-valentia-style="glass"] #valentia-style:focus{outline-offset:3px}
+ }
+
+ @supports selector(details::details-content) and (interpolate-size:allow-keywords) and (transition-behavior:allow-discrete){
+  @media(prefers-reduced-motion:no-preference){
+   html[data-valentia-style="glass"] details[data-valentia-disclosure="native"]::details-content{
+    interpolate-size:allow-keywords;block-size:0;overflow:clip;
+    transition:block-size 650ms var(--ve-disclosure-easing,cubic-bezier(.2,.8,.2,1)),content-visibility 650ms allow-discrete;
+   }
+   html[data-valentia-style="glass"] details[data-valentia-disclosure="native"][open]::details-content{block-size:auto}
+  }
  }
  @media(prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
   [data-schola-optics-canvas]{display:none!important}

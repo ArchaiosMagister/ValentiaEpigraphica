@@ -67,16 +67,34 @@ export function springCurve(step,spring,count=26){
  for(let i=0;i<count;i++){samples.push(state.x.toFixed(5));step(state,1,spring,.44/(count-1));}
  samples.push('1');return 'linear('+samples.join(',')+')';
 }
-export function arriveFrames(step,spring,{translate=false}={}){
+export function arriveFrames(step,spring,{translate=false,seconds=.42}={}){
  const state={x:0,v:0},frames=[];
  for(let i=0;i<28;i++){
   const opacity=Math.min(1,.84+Math.max(0,state.x)*.16);
   frames.push(translate?{opacity,transform:'translateY('+((1-state.x)*5).toFixed(3)+'px) scale('+(.985+.015*state.x).toFixed(5)+')'}:{opacity});
-  step(state,1,spring,.42/27);
+  step(state,1,spring,seconds/27);
  }
  frames.push(translate?{opacity:1,transform:'none'}:{opacity:1});return frames;
 }
 
+
+
+// GlassAccordion Tiles: upstream mass=1, stiffness=300, damping=20.
+// A native read-only disclosure can animate its size; never clip an editor,
+// actionable links, a form, media, or a private document/QR.
+export const DISCLOSURE_SPRING=Object.freeze({omega:Math.sqrt(300),zeta:20/(2*Math.sqrt(300))});
+export const TOAST_ARRIVE=Object.freeze({omega:16,zeta:.6});
+export function readOnlyDisclosure(details){
+ return Boolean(details?.matches('details')&&!details.querySelector('input,textarea,select,button,a[href],form,details,canvas,iframe,img,svg,[contenteditable],[tabindex],[role="button"],[role="textbox"],[aria-live]'));
+}
+export function disclosureCurve(step,count=32){
+ const state={x:0,v:0},samples=[];
+ for(let i=0;i<count;i++){
+  samples.push(Math.min(1.11,Math.max(0,state.x)).toFixed(5));
+  step(state,1,DISCLOSURE_SPRING,.65/(count-1));
+ }
+ samples.push('1');return 'linear('+samples.join(',')+')';
+}
 
 export function mountValentiaGlass(picker){
  if(!picker)return null;
@@ -95,6 +113,28 @@ export function mountValentiaGlass(picker){
  const moving=()=>active&&!motion.matches&&!doc.hidden;
  function vars(node,names){return names.map(n=>[n,node.style.getPropertyValue(n),node.style.getPropertyPriority(n)]);}
  function restore(node,items){for(const [n,v,p] of items){if(v)node.style.setProperty(n,v,p);else node.style.removeProperty(n);}}
+
+ const nativeSize=Boolean(window.CSS?.supports?.('selector(details::details-content)')&&window.CSS?.supports?.('interpolate-size','allow-keywords')&&window.CSS?.supports?.('transition-behavior','allow-discrete'));
+ let disclosure=null;
+ function stopDisclosure(){
+  if(!disclosure)return;
+  const {node,timer,saved}=disclosure;disclosure=null;clearTimeout(timer);
+  delete node.dataset.valentiaDisclosure;restore(node,saved);
+ }
+ function startDisclosure(node){
+  if(!nativeSize||!moving()||!engine||!readOnlyDisclosure(node)||!rect(node.querySelector(':scope > summary')))return false;
+  if(disclosure?.node!==node){
+   stopDisclosure();disclosure={node,saved:vars(node,['--ve-disclosure-easing']),timer:0};
+  }else clearTimeout(disclosure.timer);
+  node.dataset.valentiaDisclosure='native';
+  const curve=disclosureCurve(engine.stepSpring);
+  if(CSS.supports('transition-timing-function',curve))node.style.setProperty('--ve-disclosure-easing',curve);
+  // Measure the closed/open starting style before the native click.
+  // Never synthesize a click or hold the real open property.
+  void getComputedStyle(node,'::details-content').blockSize;
+  disclosure.timer=setTimeout(stopDisclosure,720);
+  return true;
+ }
  function rect(node){
   if(!node?.isConnected||node.closest('[hidden],[inert],dialog:not([open])'))return null;
   const r=node.getBoundingClientRect(),s=getComputedStyle(node);
@@ -177,11 +217,13 @@ export function mountValentiaGlass(picker){
   }
  }
  function cancel(node){const a=animations.get(node);if(!a)return;animations.delete(node);a.cancel();delete node.dataset.valentiaMotion;}
- function cancelAll(){for(const node of [...animations.keys()])cancel(node);rim?.animation?.cancel();}
+ function cancelAll(){stopDisclosure();for(const node of [...animations.keys()])cancel(node);rim?.animation?.cancel();}
  function animate(node,kind,translate=false){
   if(!moving()||!engine||!node.animate||!rect(node)||animations.size>=MAX_MOTIONS||node.contains(doc.activeElement)||node.closest('form,#map,#recovery-dialog,#photo-viewer,.registration-card')||node.querySelector('input,textarea,canvas,iframe,img,form,.result-qr')||[...animations.keys()].some(n=>n===node||n.contains(node)||node.contains(n)))return;
   try{
-   const a=node.animate(arriveFrames(engine.stepSpring,engine.SPRINGS.press,{translate}),{duration:420,easing:'linear',fill:'none'});
+   const accordion=kind==='disclosure',notice=kind==='notice';
+   const seconds=accordion?.65:notice?.50:.42;
+   const a=node.animate(arriveFrames(engine.stepSpring,accordion?DISCLOSURE_SPRING:notice?TOAST_ARRIVE:engine.SPRINGS.press,{translate,seconds}),{duration:Math.round(seconds*1000),easing:'linear',fill:'none'});
    animations.set(node,a);node.dataset.valentiaMotion=kind;
    a.finished.catch(()=>{}).finally(()=>{if(animations.get(node)===a){animations.delete(node);delete node.dataset.valentiaMotion;}schedule();});
   }catch{}
@@ -216,6 +258,7 @@ export function mountValentiaGlass(picker){
    stopOptics();cancelAll();removeRim();removeGleam();if(curves){restore(root,curves);curves=null;}
    root.dataset.valentiaOptics='classic';themeKey='';listKey=null;guideWasOpen=false;return;
   }
+  if(disclosure&&!disclosure.node.isConnected)stopDisclosure();
   if(motion.matches){cancelAll();removeGleam();}
   else{loadEngine();springVariables();}
   for(const node of animations.keys())if(!node.isConnected)cancel(node);
@@ -241,19 +284,24 @@ export function mountValentiaGlass(picker){
  doc.addEventListener('click',event=>{
   const details=event.target?.closest?.('summary')?.parentElement;
   // Only public explanatory disclosures; never the backup/QR/answer form.
-  if(details?.matches('.device-preparation,.inscription-translation')||details?.matches('#main details')&&details.querySelector(':scope>summary')?.textContent==='Contexto histórico')intents.set(details,performance.now());
+  const explanatory=details?.matches('.inscription-translation')||details?.matches('#main details')&&details.querySelector(':scope>summary')?.textContent==='Contexto histórico';
+  if((details?.matches('.device-preparation')||explanatory)&&!event.defaultPrevented&&!event.target?.closest?.('button,a,input,select,textarea,[contenteditable]')){
+   intents.set(details,performance.now());
+   if(explanatory)startDisclosure(details);
+  }
   schedule();
  },{signal,capture:true,passive:true});
  doc.addEventListener('toggle',event=>{
   const details=event.target,time=intents.get(details);intents.delete(details);
+  if(disclosure?.node===details){schedule();return;}
   if(details.open&&time!==undefined&&performance.now()-time<650)for(const node of [...details.children].filter(n=>n.matches('p')).slice(0,2))animate(node,'disclosure');
   schedule();
  },{signal,capture:true});
- function interrupt(event){for(const node of [...animations.keys()])if(node.contains(event.target))cancel(node);schedule();}
+ function interrupt(event){if(disclosure?.node.contains(event.target)&&!event.target.closest('summary'))stopDisclosure();for(const node of [...animations.keys()])if(node.contains(event.target))cancel(node);schedule();}
  doc.addEventListener('focusin',interrupt,{signal,capture:true});doc.addEventListener('focusout',schedule,{signal,capture:true});doc.addEventListener('pointerdown',interrupt,{signal,capture:true,passive:true});
  for(const type of ['pointerover','pointermove','pointerdown'])doc.addEventListener(type,follow,{signal,capture:true,passive:true});
  for(const type of ['pointerout','pointerup','pointercancel'])doc.addEventListener(type,leave,{signal,capture:true,passive:true});
- window.addEventListener('resize',()=>{rim?.animation?.cancel();schedule();},{signal,passive:true});
+ window.addEventListener('resize',()=>{stopDisclosure();rim?.animation?.cancel();schedule();},{signal,passive:true});
  window.addEventListener('scroll',schedule,{signal,passive:true});window.addEventListener('blur',removeGleam,{signal});doc.addEventListener('visibilitychange',schedule,{signal});
  window.addEventListener('storage',event=>{if(event.key===STYLE_KEY){try{choice=readStyle(localStorage);}catch{}schedule();}},{signal});
  window.addEventListener('pagehide',()=>{stopOptics();cancelAll();removeRim();removeGleam();},{signal});

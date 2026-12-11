@@ -80,10 +80,28 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   }
   await nav.locator('[data-tab=list]').tap();
   await page.locator('.list-item[data-open="1"]').tap();
-  await page.locator('.inscription-translation summary').tap();
-  assert.equal(await page.locator('.inscription-translation').evaluate(n=>n.open),true);
-  await page.locator('.inscription-translation summary').press('Enter');
-  assert.equal(await page.locator('.inscription-translation').evaluate(n=>n.open),false);
+
+  const disclosureTest=page.locator('.inscription-translation'),summary=disclosureTest.locator(':scope > summary');
+  await summary.scrollIntoViewIfNeeded();
+  await page.evaluate(selector=>{
+   const details=document.querySelector(selector);
+   const audit={native:false,fallback:false};
+   window.__disclosureAudit=audit;
+   const read=()=>{audit.native||=details.dataset.valentiaDisclosure==='native';audit.fallback||=Boolean(details.querySelector('[data-valentia-motion="disclosure"]'));};
+   const observer=new MutationObserver(read);observer.observe(details,{subtree:true,attributes:true,attributeFilter:['data-valentia-disclosure','data-valentia-motion']});read();
+   window.__stopDisclosureAudit=()=>observer.disconnect();
+  },'.inscription-translation');
+  if(await disclosureTest.evaluate(n=>n.open))await summary.click();
+  await summary.click();
+  assert.equal(await disclosureTest.evaluate(n=>n.open),true);
+  await page.waitForFunction(()=>window.__disclosureAudit.native||window.__disclosureAudit.fallback);
+  const state=await page.evaluate(()=>({...window.__disclosureAudit,supports:CSS.supports('selector(details::details-content)')&&CSS.supports('interpolate-size','allow-keywords')&&CSS.supports('transition-behavior','allow-discrete')}));
+  assert.equal(state.supports?state.native:state.fallback,true,JSON.stringify(state));
+  await page.waitForFunction(selector=>!document.querySelector(selector).hasAttribute('data-valentia-disclosure')&&!document.querySelector(selector+' [data-valentia-motion]'),'.inscription-translation');
+  await capture('translation-open');
+  await summary.press('Enter');assert.equal(await disclosureTest.evaluate(n=>n.open),false);
+  await page.waitForFunction(selector=>!document.querySelector(selector).hasAttribute('data-valentia-disclosure'),'.inscription-translation');
+  await page.evaluate(()=>{window.__stopDisclosureAudit();delete window.__stopDisclosureAudit;delete window.__disclosureAudit;});
   await page.locator('#how-it-works').scrollIntoViewIfNeeded();
   await page.locator('#how-it-works').tap();
   await page.waitForFunction(()=>document.querySelector('#student-guide').open&&document.documentElement.dataset.valentiaOptics==='suspended'&&!document.querySelector('[data-schola-optics-canvas]'));
@@ -117,7 +135,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
