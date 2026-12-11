@@ -39,6 +39,20 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.waitForFunction(()=>['webgl','fallback'].includes(document.documentElement.dataset.valentiaOptics),{},{timeout:30000});
   const optical=await page.locator('html').getAttribute('data-valentia-optics')==='webgl';
   if(engine==='chromium')assert.equal(optical,true);
+  await picker.scrollIntoViewIfNeeded();await picker.focus();
+  const snapshot=()=>picker.evaluate(n=>({w:n.offsetWidth,h:n.offsetHeight,arrow:getComputedStyle(n).backgroundImage,shadow:getComputedStyle(n).boxShadow,value:n.value,focused:n===document.activeElement}));
+  const before=await snapshot(),fr=await picker.boundingBox();assert.ok(fr&&fr.width>12&&fr.height>8);
+  assert.ok(await picker.evaluate(n=>!getComputedStyle(n).transitionProperty.split(',').map(s=>s.trim()).some(s=>s==='all'||s==='box-shadow')));
+  const pointer=async(type,x,y,pointerType='mouse')=>picker.dispatchEvent(type,{pointerType,isPrimary:true,pointerId:7,button:0,clientX:x,clientY:y,bubbles:true});
+  const fl=fr.x+4,fx=fr.x+fr.width-4,fy=fr.y+fr.height/2;
+  await pointer('pointermove',fl,fy);await page.waitForFunction(()=>parseFloat(document.querySelector('#valentia-style').style.getPropertyValue('--ve-field-light-x'))>2);
+  const lit=await snapshot();assert.notEqual(lit.shadow,before.shadow);assert.deepEqual({...lit,shadow:before.shadow},before);
+  await pointer('pointermove',fx,fy);await page.waitForFunction(()=>parseFloat(document.querySelector('#valentia-style').style.getPropertyValue('--ve-field-light-x'))< -2);
+  assert.notEqual((await snapshot()).shadow,lit.shadow);
+  await pointer('pointerout',fx,fy);await page.waitForFunction(()=>!document.querySelector('[data-valentia-field-glint]'));assert.deepEqual(await snapshot(),before);
+  await pointer('pointerdown',fl,fy,'touch');await page.waitForFunction(()=>document.querySelector('#valentia-style').hasAttribute('data-valentia-field-glint'));
+  await pointer('pointercancel',fl,fy,'touch');await page.waitForFunction(()=>!document.querySelector('[data-valentia-field-glint]'));
+  assert.equal(await picker.inputValue(),'glass');await picker.blur();
   // Test actual mounted descriptor without invoking any document command.
   const nativePressAudit=await page.evaluate(async path=>{
    const {mountGlassSurface}=await import(path),api=await import(path.replace('surface.js','engine.js'));
@@ -185,12 +199,25 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   // untouched. The explicit native theme action below legitimately persists
   // an empty default record on a fresh device.
   assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
+  await page.evaluate(()=>{
+   const seal=document.querySelector('header .seal');window.__sweepAudit=null;
+   const observer=new MutationObserver(()=>{
+    if(!seal.hasAttribute('data-valentia-local-sweep'))return;
+    const s=getComputedStyle(seal,'::after');window.__sweepAudit={name:s.animationName,duration:s.animationDuration,pointer:s.pointerEvents};
+   });observer.observe(seal,{attributes:true,attributeFilter:['data-valentia-local-sweep']});
+   window.__stopSweepAudit=()=>observer.disconnect();
+  });
   for(const mode of ['dark','oled','light']){
+   await page.evaluate(()=>window.__sweepAudit=null);
    await page.locator('#theme').tap();
    await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,mode);
    assert.equal(await page.locator('html').getAttribute('data-valentia-style'),'glass');
+   await page.waitForFunction(()=>window.__sweepAudit!==null);
+   assert.deepEqual(await page.evaluate(()=>window.__sweepAudit),{name:'valentia-local-sweep',duration:'0.72s',pointer:'none'});
+   await page.waitForFunction(()=>!document.querySelector('[data-valentia-local-sweep],[data-valentia-sweep-static]'));
    await settled();await page.waitForFunction(mode=>[...document.querySelectorAll('[data-valentia-optical-theme]')].every(n=>n.dataset.valentiaOpticalTheme===mode),mode);await capture(mode);
   }
+  await page.evaluate(()=>{window.__stopSweepAudit();delete window.__stopSweepAudit;delete window.__sweepAudit;});
   assert.ok(await page.locator('#latin-text').isVisible());
   assert.equal(await page.locator('main [data-schola-optics-canvas],dialog [data-schola-optics-canvas]').count(),0);
   const afterThemes=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
@@ -207,7 +234,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
