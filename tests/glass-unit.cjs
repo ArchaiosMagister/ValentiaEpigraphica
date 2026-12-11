@@ -29,3 +29,23 @@ test('Style preference is independent of progress and respects accessibility',as
  for(const key of ['transparency','contrast','forced'])assert.equal(wantsGlass('glass',{[key]:true}),false);
  assert.equal(wantsGlass('glass',{supported:false}),false);
 });
+
+test('bronze material never reads identity, photographs, or exercise DOM',()=>{
+ const source=text('glass/adapter.js');
+ const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {bronzeTexture,opticalAlpha,contrastRatio,MAX_OPTICS,MAX_MOTIONS}=new Function(pref+'\nreturn {bronzeTexture,opticalAlpha,contrastRatio,MAX_OPTICS,MAX_MOTIONS};')();
+ const denied=new Proxy({}, {get(){throw Error('Private DOM read');}});
+ const ops=[],ctx={createLinearGradient(...args){ops.push(args);return {addColorStop(...stop){ops.push(stop)}}},save(){},restore(){},fillRect(...args){ops.push(args)}};
+ const texture=bronzeTexture(()=> 'oled');texture.drawDom(ctx,denied,{origin:{width:120,height:44}});texture.drawAround(ctx,denied,{width:120,height:44},10);
+ assert.ok(ops.some(x=>x.join(',')==='0,0,120,44'));assert.ok(ops.some(x=>x.join(',')==='-10,-10,140,64'));
+ assert.deepEqual([MAX_OPTICS,MAX_MOTIONS],[5,5]);
+ for(const [ink,bg] of [[[121,47,40,1],[233,223,202,1]],[[41,37,31,1],[252,249,241,1]],[[250,245,233,1],[18,18,18,1]]]){
+  const a=opticalAlpha(ink,bg);assert.ok(a>0&&a<=.65);
+  for(const extreme of [0,255])assert.ok(contrastRatio(ink,bg.slice(0,3).map(v=>v*(1-a)+extreme*a))>=4.5);
+ }
+ const css=text('glass/valentia.css');
+ assert.match(source,/clip\.inert=true/);assert.doesNotMatch(source,/fetch\(|\.innerHTML\s*=|startViewTransition\(|preventDefault\(/);
+ assert.doesNotMatch(css,/background:transparent!important/);
+ assert.match(css,/contain:paint;pointer-events:none/);
+ assert.match(css,/opacity:var\(--ve-optical-alpha,0\)/);
+});

@@ -75,3 +75,11 @@ jobs:
         env:
           VE_BROWSER: ${{ matrix.engine }}
         run: node tests/design.cjs
+      - name: Conservar capturas del recorrido de consulta
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: valentia-cristal-${{ matrix.engine }}
+          path: glass-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
