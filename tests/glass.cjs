@@ -81,6 +81,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await capture('guide');
   await page.locator('#close-guide').tap();
   assert.equal(await page.locator('#how-it-works').evaluate(n=>document.activeElement===n),true);
+  // Style activation/navigation must leave the complete original record
+  // untouched. The explicit native theme action below legitimately persists
+  // an empty default record on a fresh device.
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
   for(const mode of ['dark','oled','light']){
    await page.locator('#theme').tap();
    await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,mode);
@@ -89,8 +93,11 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   }
   assert.ok(await page.locator('#latin-text').isVisible());
   assert.equal(await page.locator('main [data-schola-optics-canvas],dialog [data-schola-optics-canvas]').count(),0);
+  const afterThemes=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
+  const emptyDefault={answers:{},bank:'current',group:null,theme:'light',started:false,generation:'legacy'};
+  assert.deepEqual(JSON.parse(afterThemes),original===null?emptyDefault:{...JSON.parse(original),theme:'light'});
   await page.locator('#consult-register').tap();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),afterThemes);
   // Registration payload must be exactly the same before/after style changes.
   await page.locator('#group-school').selectOption('veles');
   await page.locator('#group-names').fill('Alumno de prueba\nCompañera de prueba');
