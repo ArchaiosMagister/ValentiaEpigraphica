@@ -109,3 +109,7 @@ Se utiliza la física medida de GlassAccordion Tiles original (masa 1, rigidez 3
 ### Reposo óptico de las pulsaciones nativas
 
 Se comparte bindNativePress con la candidata Studio e0658f1, adaptación de la política ya validada en Syntaxis bcc5067. Las liberaciones inactivas o ajenas, pulsaciones duplicadas y botones secundarios no solicitan render. Solo cambia la lente asociada a un puntero primario activo; el clic, toque, foco y navegación se conservan. Pruebas deterministas y descriptor real en Chromium/WebKit, con servidor desconectado y QR de registro intacto. Caché rc40; sin cambios en app.js, corpus, registros, mapa ni docente. Nueva CI pendiente; no se ha medido consumo físico.
+
+### Cristal: sexta fase, eco óptico táctil
+
+Adaptación optativa de PULSE=.16 s de GlassLayer (MIT, bd3f621) y del candidato táctil probado en Syntaxis 602919d. Solo se habilita en botones de cabecera/comandos públicos que ya montan una lente. Los controles nativos, sus áreas táctiles y acciones permanecen intactos; no hay clic sintético, captura de puntero ni bloqueo del desplazamiento. Un toque completo dentro del botón produce un eco óptico breve aun si ambos eventos ocurren entre fotogramas. Movimiento superior a 10 px, cancelación, pérdida de foco, scroll, resize, invisibilidad, deshabilitación y movimiento reducido impiden o cancelan el eco. No se añade PULL ni se modifican fuentes MIT o lógica funcional. Se amplían las pruebas de la máquina de estados y del descriptor real en Chromium/WebKit. Pendiente CI completa y comprobación en dispositivo físico.
