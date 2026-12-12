@@ -186,3 +186,18 @@ test('GlassCard: bounded bronze reflection restricted to public consultation',()
  for(const [x,y] of [[9,70],[211,70],[110,19],[110,121],[NaN,70]])assert.equal(cardLightOffsets(r,x,y),null);
  assert.equal(cardLightOffsets({...r,width:0},10,20),null);
 });
+
+
+test('GlassCard arrival: bounded decorative contour and stagger',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {CARD_CONTOUR_MS,CARD_CONTOUR_STAGGER,MAX_CARD_ARRIVALS,cardContourFrames}=new Function(pref+'\nreturn {CARD_CONTOUR_MS,CARD_CONTOUR_STAGGER,MAX_CARD_ARRIVALS,cardContourFrames};')();
+ assert.deepEqual([CARD_CONTOUR_MS,CARD_CONTOUR_STAGGER,MAX_CARD_ARRIVALS],[520,55,3]);
+ const spring={omega:16,zeta:.6},calls=[];
+ const step=(state,target,profile,dt)=>{assert.equal(target,1);assert.equal(profile,spring);calls.push(dt);state.x+=(1-state.x)*.22;};
+ const frames=cardContourFrames(step,spring);
+ assert.equal(frames.length,34);assert.equal(calls.length,33);assert.ok(calls.every(dt=>Math.abs(dt-.52/32)<1e-8));
+ assert.deepEqual(frames[0],{transform:'scale(0.95500)',opacity:0});assert.deepEqual(frames.at(-1),{transform:'none',opacity:0});
+ assert.ok(frames.some(f=>f.opacity>.7));assert.ok(frames.every(f=>f.opacity>=0&&f.opacity<=.85));
+ assert.ok(frames.slice(0,-1).every(f=>{const scale=Number(f.transform.match(/^scale\(([\d.]+)\)$/)[1]);return scale>=.955&&scale<=1.006;}));
+ const css=text('glass/valentia.css');assert.match(css,/\[data-valentia-card-arrival-clip\]\{[^}]*contain:paint;pointer-events:none/);assert.match(css,/\[data-valentia-card-arrival-ring\]\{[^}]*opacity:0;pointer-events:none/);
+});

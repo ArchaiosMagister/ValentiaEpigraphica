@@ -154,6 +154,22 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.setViewportSize({width:820,height:844});
   await nav.locator('[data-tab=list]').tap();
   await settled();
+  await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-arrival-clip]'));
+  // Audit the next real catalogue arrival. Only the decorative ring may
+  // animate; labels, ink, hit areas and the registered data remain untouched.
+  await page.evaluate(()=>{
+   const main=document.querySelector('#main'),seen=new WeakSet();
+   const geometry=n=>{const r=n.getBoundingClientRect(),t=n.querySelector('.list-title').getBoundingClientRect(),s=getComputedStyle(n);return {w:r.width,h:r.height,title:[t.x-r.x,t.y-r.y,t.width,t.height],ink:s.color,fill:s.backgroundColor,transform:s.transform,scale:s.scale,opacity:s.opacity};};
+   window.__cardArrivalAudit={baseline:[...main.querySelectorAll(':scope>button.list-item[data-open]')].map(geometry),samples:[]};
+   const observer=new MutationObserver(()=>{
+    for(const host of main.querySelectorAll(':scope>button.list-item[data-open]')){
+     const clip=host.querySelector(':scope>[data-valentia-card-arrival-clip]'),ring=clip?.firstElementChild,a=ring?.getAnimations()[0];
+     if(!a||seen.has(a))continue;
+     seen.add(a);const timing=a.effect.getTiming();a.pause();a.currentTime=timing.delay+180;
+     window.__cardArrivalAudit.samples.push({index:[...main.querySelectorAll(':scope>button.list-item[data-open]')].indexOf(host),geometry:geometry(host),duration:timing.duration,delay:timing.delay,inert:clip.inert,aria:clip.getAttribute('aria-hidden'),pointer:getComputedStyle(clip).pointerEvents,contained:getComputedStyle(clip).contain.includes('paint'),ringOpacity:Number(getComputedStyle(ring).opacity),ringTransform:getComputedStyle(ring).transform,hostAnimations:host.getAnimations().filter(x=>x.effect?.getKeyframes().some(k=>['transform','translate','scale','opacity'].some(p=>p in k))).length,canvas:!!host.querySelector('[data-schola-optics-canvas]')});
+    }
+   });observer.observe(main,{childList:true,subtree:true});window.__stopCardArrivalAudit=()=>observer.disconnect();
+  });
   await page.evaluate(()=>{
    const group=document.querySelector('body>nav');
    const box=n=>{const r=n.getBoundingClientRect(),g=group.getBoundingClientRect();return [r.x-g.x,r.y-g.y,r.width,r.height];};
@@ -186,11 +202,30 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    document.querySelector('body>nav [data-valentia-rim-ring]').getAnimations()[0]?.play();
   });
   await settled();
+  {
+   await page.waitForFunction(()=>window.__cardArrivalAudit.samples.length>=1);
+   const audit=await page.evaluate(()=>window.__cardArrivalAudit);
+   assert.ok(audit.samples.length<=3,JSON.stringify(audit.samples));
+   assert.deepEqual(audit.samples.map(x=>x.delay).sort((a,b)=>a-b),audit.samples.map((_,i)=>55*i));
+   for(const sample of audit.samples){
+    assert.equal(sample.duration,520);assert.equal(sample.inert,true);assert.equal(sample.aria,'true');assert.equal(sample.pointer,'none');assert.equal(sample.contained,true);assert.ok(sample.ringOpacity>.1&&sample.ringTransform!=='none');assert.equal(sample.hostAnimations,0);assert.equal(sample.canvas,false);
+    const before=audit.baseline[sample.index],after=sample.geometry;
+    for(const key of ['w','h'])assert.ok(Math.abs(before[key]-after[key])<.75);
+    assert.ok(after.title.every((v,i)=>Math.abs(v-before.title[i])<.75),JSON.stringify({before,after}));
+    for(const key of ['ink','fill','transform','scale','opacity'])assert.equal(after[key],before[key]);
+   }
+   await page.screenshot({path:path.join(root,'glass-screenshots',engine+'-catalogue-arrival.png'),animations:'allow'});
+   await page.evaluate(()=>{
+    window.__stopCardArrivalAudit();delete window.__stopCardArrivalAudit;delete window.__cardArrivalAudit;
+    for(const ring of document.querySelectorAll('[data-valentia-card-arrival-ring]'))ring.getAnimations()[0]?.play();
+   });
+   await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static]'));
+  }
   assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
   // Public catalogue only. Check actual painted reflections on native
   // inscription buttons, without opening or reading an inscription.
   const card=page.locator('#main button.list-item[data-open]').first();
-  await page.waitForFunction(()=>document.querySelectorAll('#main [data-valentia-card-command]').length===8&&!document.querySelector('#main [data-valentia-motion]'));
+  await page.waitForFunction(()=>document.querySelectorAll('#main [data-valentia-card-command]').length===8&&!document.querySelector('#main [data-valentia-motion],#main [data-valentia-card-arrival-clip]'));
   await card.scrollIntoViewIfNeeded();
   await page.mouse.move(1,1);
   const cardState=()=>card.evaluate(n=>{
@@ -352,7 +387,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint],[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
