@@ -432,7 +432,8 @@ export function mountValentiaGlass(picker){
   for(const node of next)if(!cardCommands.has(node)){node.dataset.valentiaCardCommand='';cardCommands.add(node);}
  }
  function commandLightEligible(node){
-  return shellEffects()&&isNativeCommandLight(node)&&!node.closest('[data-valentia-motion]')&&!preparationRim&&!guideRim;
+  return shellEffects()&&isNativeCommandLight(node)&&!node.closest('[data-valentia-motion]')&&!preparationRim&&!guideRim&&
+    (node.parentElement!==nav||Boolean(rim&&rim.button===selected()&&!rim.animation));
  }
  function paintGleam(){
   gleamFrame=0;if(!moving()||!gleam||!point){removeGleam();return;}

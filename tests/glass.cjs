@@ -41,7 +41,15 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await plain.waitForFunction(()=>document.querySelector('body>nav>[data-valentia-rim-clip]')&&!document.querySelector('[data-valentia-rim-moving]'));
    const route=plain.locator('body>nav>button[data-tab="route"]'),list=plain.locator('body>nav>button[data-tab="list"]');
    await route.tap();
-   await plain.waitForFunction(()=>document.querySelector('body>nav>button[data-tab="route"]')?.getAttribute('aria-current')==='page'&&!document.querySelector('[data-valentia-rim-moving]'));
+   // The native selection changes synchronously, before the next render
+   // creates the travelling contour. Wait for the actual painted ring
+   // to reach the new selection, not just for an absent motion marker.
+   await plain.waitForFunction(()=>{
+    const nav=document.querySelector('body>nav'),selected=nav?.querySelector('button[data-tab="route"][aria-current="page"]'),ring=nav?.querySelector('[data-valentia-rim-ring]');
+    if(!selected||!ring||nav.hasAttribute('data-valentia-rim-moving')||ring.getAnimations().length)return false;
+    const a=selected.getBoundingClientRect(),b=ring.getBoundingClientRect();
+    return Math.abs(a.x-b.x)<1.5&&Math.abs(a.y-b.y)<1.5&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1;
+   });
    await list.blur();await plain.mouse.move(1,1);
    await plain.waitForFunction(()=>!document.querySelector('[data-valentia-command-glint]'));
    const stable=await list.evaluate(n=>new Promise(resolve=>{
@@ -64,7 +72,13 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
      const m=getComputedStyle(n).boxShadow.match(/(-?\d+(?:\.\d+)?)px\s+(-?\d+(?:\.\d+)?)px/);
      return x*sign>3&&y*sign>2&&m&&Math.abs(Number(m[1])-x)<.35&&Math.abs(Number(m[2])-y)<.35;
     },sign,{timeout:10000});}
-    catch(error){throw Error(engine+' bronze command reflection '+sign+': '+JSON.stringify(await inspect()),{cause:error});}
+    catch(error){
+     const state=await list.evaluate(n=>{
+      const nav=n.parentElement,ring=nav.querySelector('[data-valentia-rim-ring]');
+      return {style:document.documentElement.dataset.valentiaStyle,optics:document.documentElement.dataset.valentiaOptics,visible:!document.hidden,hasFocus:document.hasFocus(),focusedTag:document.activeElement?.tagName,dialog:!!document.querySelector('dialog[open]'),reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,blocker:n.closest('[hidden],[inert],dialog,[data-schola-optics-ready],[data-valentia-rim-moving]')?.tagName||null,moving:nav.hasAttribute('data-valentia-rim-moving'),animations:ring?.getAnimations().map(a=>({state:a.playState,time:a.currentTime})),popup:!!document.querySelector('[data-valentia-popup-clip]'),guide:!!document.querySelector('[data-valentia-dialog-clip]'),glint:n.hasAttribute('data-valentia-command-glint'),offset:[n.style.getPropertyValue('--ve-command-light-x'),n.style.getPropertyValue('--ve-command-light-y')],scroll:[scrollX,scrollY]};
+     });
+     throw Error(engine+' bronze command reflection '+sign+': '+JSON.stringify({button:await inspect(),state}),{cause:error});
+    }
    };
    const initial=await inspect();assert.equal(initial.ready,false);assert.notEqual(initial.selected,'page');
    await pointer('pointermove','left');await waitLight(1);const left=await inspect();
