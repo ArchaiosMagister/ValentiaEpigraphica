@@ -139,7 +139,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await page.waitForFunction(()=>document.querySelector('body>nav>[data-valentia-rim-clip]'));
   const settled=()=>page.waitForFunction(()=>{
    const n=document.querySelector('body>nav'),s=n.querySelector('button[aria-current="page"]:not([hidden])'),r=n.querySelector('[data-valentia-rim-ring]');if(!s||!r)return false;
-   const a=s.getBoundingClientRect(),b=r.getBoundingClientRect();return Math.abs(a.left-b.left)<2&&Math.abs(a.top-b.top)<2&&Math.abs(a.width-b.width)<1;
+   const a=s.getBoundingClientRect(),b=r.getBoundingClientRect();return !r.getAnimations().length&&Math.abs(a.left-b.left)<2&&Math.abs(a.top-b.top)<2&&Math.abs(a.width-b.width)<1;
   });
   await settled();
   assert.equal(await nav.locator('[data-valentia-rim-clip]').evaluate(n=>n.inert&&n.getAttribute('aria-hidden')==='true'&&getComputedStyle(n).contain.includes('paint')&&getComputedStyle(n).pointerEvents==='none'),true);
@@ -149,6 +149,44 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    assert.ok(await nav.locator(':scope > canvas').evaluate(canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some((v,i)=>i%4===3&&v>12)));
    const guard=await nav.locator(':scope > canvas').evaluate(canvas=>{const root=document.documentElement,old=root.dataset.theme;try{root.dataset.theme='oled';return getComputedStyle(canvas).visibility==='hidden';}finally{root.dataset.theme=old;}});assert.equal(guard,true);
   }
+  // Use native consultation navigation in a stable tablet layout. Pause
+  // the first contour in mid-flight and immediately retarget it.
+  await page.setViewportSize({width:820,height:844});
+  await nav.locator('[data-tab=list]').tap();
+  await settled();
+  await page.evaluate(()=>{
+   const group=document.querySelector('body>nav');
+   const box=n=>{const r=n.getBoundingClientRect(),g=group.getBoundingClientRect();return [r.x-g.x,r.y-g.y,r.width,r.height];};
+   const seen=new WeakSet();window.__rimAudit={initial:box(group.querySelector('[data-valentia-rim-ring]')),samples:[]};
+   const observer=new MutationObserver(()=>{
+    const ring=group.querySelector('[data-valentia-rim-ring]'),a=ring?.getAnimations()[0];
+    if(!a||seen.has(a)||window.__rimAudit.samples.length>=2)return;
+    const selected=group.querySelector('button[aria-current="page"]');
+    seen.add(a);a.pause();a.currentTime=window.__rimAudit.samples.length===0?110:0;
+    window.__rimAudit.samples.push({actual:box(ring),target:box(selected),tab:selected.dataset.tab,duration:a.effect.getTiming().duration,inert:ring.parentNode.inert,pointer:getComputedStyle(ring).pointerEvents});
+   });observer.observe(group,{attributes:true,attributeFilter:['style']});
+   window.__stopRimAudit=()=>observer.disconnect();
+  });
+  await nav.locator('[data-tab=route]').tap();
+  assert.ok(await page.locator('#map').isVisible());
+  await page.waitForFunction(()=>window.__rimAudit.samples.length===1);
+  await nav.locator('[data-tab=list]').tap();
+  assert.equal(await nav.locator('[data-tab=list]').getAttribute('aria-current'),'page');
+  assert.equal(await page.locator('.list-item').count(),8);
+  await page.waitForFunction(()=>window.__rimAudit.samples.length===2);
+  const continuity=await page.evaluate(()=>window.__rimAudit),[first,second]=continuity.samples;
+  const difference=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+  assert.equal(first.tab,'route');assert.equal(second.tab,'list');
+  assert.equal(first.duration,440);assert.equal(second.duration,440);
+  assert.ok(first.inert&&second.inert&&first.pointer==='none'&&second.pointer==='none');
+  assert.ok(difference(first.actual,continuity.initial)>1&&difference(first.actual,first.target)>1,JSON.stringify(continuity));
+  assert.ok(difference(first.actual,second.actual)<1.5,'Selection rim jumped: '+JSON.stringify(continuity));
+  await page.evaluate(()=>{
+   window.__stopRimAudit();delete window.__stopRimAudit;delete window.__rimAudit;
+   document.querySelector('body>nav [data-valentia-rim-ring]').getAnimations()[0]?.play();
+  });
+  await settled();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
   for(const width of [320,390,820,1180]){
    await page.setViewportSize({width,height:844});
    await nav.locator('[data-tab=list]').tap();
