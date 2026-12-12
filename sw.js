@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc47-cristal-card-arrival';
+const release = '1.0-rc48-cristal-command-light';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([

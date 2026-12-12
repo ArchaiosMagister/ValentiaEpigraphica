@@ -23,6 +23,104 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const page=await context.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));
   await fs.mkdir(path.join(root,'glass-screenshots'),{recursive:true});
   const capture=async name=>page.screenshot({path:path.join(root,'glass-screenshots',engine+'-'+name+'.png'),animations:'disabled'});
+  // Separate genuine fallback context; the main context below still
+  // tests the first optical import with its HTTP origin disconnected.
+  const fallback=await browser.newContext({viewport:{width:820,height:844},hasTouch:true,colorScheme:'light'});
+  try{
+   await fallback.addInitScript(()=>{
+    const native=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){return /^(webgl|experimental-webgl)/.test(type)?null:native.call(this,type,...args);};
+    localStorage.setItem('valentia-epigraphica:glass-style-v1','glass');
+   });
+   const plain=await fallback.newPage(),fallbackErrors=[];
+   plain.on('pageerror',err=>fallbackErrors.push(err.message));
+   await plain.goto(base);await plain.bringToFront();
+   await plain.waitForFunction(()=>document.documentElement.dataset.valentiaOptics==='fallback');
+   const originalRecord=await plain.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
+   await plain.locator('#consult-start').tap();
+   await plain.waitForFunction(()=>document.querySelector('body>nav>[data-valentia-rim-clip]')&&!document.querySelector('[data-valentia-rim-moving]'));
+   const route=plain.locator('body>nav>button[data-tab="route"]'),list=plain.locator('body>nav>button[data-tab="list"]');
+   await route.tap();
+   // The native selection changes synchronously, before the next render
+   // creates the travelling contour. Wait for the actual painted ring
+   // to reach the new selection, not just for an absent motion marker.
+   await plain.waitForFunction(()=>{
+    const nav=document.querySelector('body>nav'),selected=nav?.querySelector('button[data-tab="route"][aria-current="page"]'),ring=nav?.querySelector('[data-valentia-rim-ring]');
+    if(!selected||!ring||nav.hasAttribute('data-valentia-rim-moving')||ring.getAnimations().length)return false;
+    const a=selected.getBoundingClientRect(),b=ring.getBoundingClientRect();
+    return Math.abs(a.x-b.x)<1.5&&Math.abs(a.y-b.y)<1.5&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1;
+   });
+   await list.blur();await plain.mouse.move(1,1);
+   await plain.waitForFunction(()=>!document.querySelector('[data-valentia-command-glint]'));
+   const stable=await list.evaluate(n=>new Promise(resolve=>{
+    let last='',count=0,frames=0;
+    const tick=()=>{const r=n.getBoundingClientRect(),v=visualViewport,key=[r.left,r.top,r.width,r.height,scrollX,scrollY,v?.offsetLeft,v?.offsetTop,v?.width,v?.height].map(x=>Number(x||0).toFixed(2)).join('/');
+     count=last===key?count+1:0;last=key;
+     if(count>=6||++frames>=180)resolve({stable:count>=6,w:r.width,h:r.height,visible:r.left<innerWidth&&r.right>0&&r.top<innerHeight&&r.bottom>0});else requestAnimationFrame(tick);
+    };requestAnimationFrame(tick);
+   }));
+   assert.ok(stable.stable&&stable.visible&&stable.w>12&&stable.h>12,JSON.stringify(stable));
+   const inspect=()=>list.evaluate(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);const q=range.getBoundingClientRect();return {geometry:[r.x,r.y,r.width,r.height],label:[q.x-r.x,q.y-r.y,q.width,q.height],fill:s.backgroundColor,image:s.backgroundImage,ink:s.color,selected:n.getAttribute('aria-current'),text:n.textContent,shadow:s.boxShadow,ready:!!n.closest('[data-schola-optics-ready]')};});
+   const pointer=(type,side,pointerType='mouse')=>list.evaluate((n,{type,side,pointerType})=>{
+    const r=n.getBoundingClientRect(),ratio=side==='left'?.1:.9;
+    n.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType,pointerId:73,button:0,clientX:r.left+r.width*ratio,clientY:r.top+r.height*ratio}));
+   },{type,side,pointerType});
+   const waitLight=async sign=>{
+    try{await plain.waitForFunction(sign=>{
+     const n=document.querySelector('body>nav>button[data-tab="list"]');if(!n?.hasAttribute('data-valentia-command-glint'))return false;
+     const x=parseFloat(n.style.getPropertyValue('--ve-command-light-x')),y=parseFloat(n.style.getPropertyValue('--ve-command-light-y'));
+     const m=getComputedStyle(n).boxShadow.match(/(-?\d+(?:\.\d+)?)px\s+(-?\d+(?:\.\d+)?)px/);
+     return x*sign>3&&y*sign>2&&m&&Math.abs(Number(m[1])-x)<.35&&Math.abs(Number(m[2])-y)<.35;
+    },sign,{timeout:10000});}
+    catch(error){
+     const state=await list.evaluate(n=>{
+      const nav=n.parentElement,ring=nav.querySelector('[data-valentia-rim-ring]');
+      return {style:document.documentElement.dataset.valentiaStyle,optics:document.documentElement.dataset.valentiaOptics,visible:!document.hidden,hasFocus:document.hasFocus(),focusedTag:document.activeElement?.tagName,dialog:!!document.querySelector('dialog[open]'),reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,blocker:n.closest('[hidden],[inert],dialog,[data-schola-optics-ready],[data-valentia-rim-moving]')?.tagName||null,moving:nav.hasAttribute('data-valentia-rim-moving'),animations:ring?.getAnimations().map(a=>({state:a.playState,time:a.currentTime})),popup:!!document.querySelector('[data-valentia-popup-clip]'),guide:!!document.querySelector('[data-valentia-dialog-clip]'),glint:n.hasAttribute('data-valentia-command-glint'),offset:[n.style.getPropertyValue('--ve-command-light-x'),n.style.getPropertyValue('--ve-command-light-y')],scroll:[scrollX,scrollY]};
+     });
+     throw Error(engine+' bronze command reflection '+sign+': '+JSON.stringify({button:await inspect(),state}),{cause:error});
+    }
+   };
+   const initial=await inspect();assert.equal(initial.ready,false);assert.notEqual(initial.selected,'page');
+   // The active tab must retain its bronze selection border. The base
+   // compound selector contains IDs and must not outrank this rule.
+   const selectedShadows=await route.evaluate(n=>getComputedStyle(n).boxShadow);
+   assert.match(selectedShadows,/0px 0px 0px 1px inset/);
+   await pointer('pointermove','left');await waitLight(1);const left=await inspect();
+   await pointer('pointermove','right');await waitLight(-1);const right=await inspect();
+   assert.notEqual(left.shadow,initial.shadow);assert.notEqual(left.shadow,right.shadow);
+   for(const sample of [left,right]){
+    for(const key of ['geometry','label'])assert.ok(sample[key].every((v,i)=>Math.abs(v-initial[key][i])<.75),JSON.stringify({initial,sample}));
+    for(const key of ['fill','image','ink','selected','text','ready'])assert.equal(sample[key],initial[key]);
+   }
+   await plain.screenshot({path:path.join(root,'glass-screenshots',engine+'-navigation-fallback-rim.png'),animations:'disabled'});
+   await list.focus();await plain.waitForFunction(()=>!document.querySelector('[data-valentia-command-glint]'));await list.blur();
+   await pointer('pointerdown','left','touch');await plain.waitForFunction(()=>document.querySelector('body>nav>button[data-tab="list"]').hasAttribute('data-valentia-command-glint'));
+   await pointer('pointercancel','left','touch');await plain.waitForFunction(()=>!document.querySelector('[data-valentia-command-glint]'));
+   await pointer('pointermove','right','touch');await plain.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.equal(await list.getAttribute('data-valentia-command-glint'),null);
+   // Observe the native selection motion before clicking. While it
+   // travels, a pointer event cannot add a second reflection.
+   await plain.evaluate(()=>{
+    const nav=document.querySelector('body>nav');window.__movingBronze=false;
+    const observer=new MutationObserver(()=>{
+     if(!nav.hasAttribute('data-valentia-rim-moving'))return;
+     const a=nav.querySelector('[data-valentia-rim-ring]')?.getAnimations()[0];if(!a)return;
+     a.pause();a.currentTime=110;window.__movingBronze=true;
+    });observer.observe(nav,{attributes:true,attributeFilter:['data-valentia-rim-moving']});window.__stopMovingBronze=()=>observer.disconnect();
+   });
+   await list.tap();assert.equal(await list.getAttribute('aria-current'),'page');
+   await plain.waitForFunction(()=>window.__movingBronze);
+   await pointer('pointermove','left');
+   await plain.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.equal(await list.getAttribute('data-valentia-command-glint'),null);
+   await plain.evaluate(()=>{window.__stopMovingBronze();delete window.__stopMovingBronze;delete window.__movingBronze;document.querySelector('body>nav [data-valentia-rim-ring]').getAnimations()[0]?.play();});
+   await plain.waitForFunction(()=>!document.querySelector('[data-valentia-rim-moving]'));
+   assert.equal(await plain.locator('.list-item').count(),8);
+   assert.equal(await plain.locator('[data-schola-optics-canvas]').count(),0);
+   assert.equal(await plain.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),originalRecord);
+   assert.deepEqual(fallbackErrors,[]);
+  }finally{await fallback.close();}
+  await page.bringToFront();
   await page.goto(base);
   await page.getByText('Disponible sin conexión',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.documentElement.dataset.valentiaStyle==='classic'&&!!navigator.serviceWorker.controller);
@@ -387,7 +485,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint],[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint],[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static],[data-valentia-command-glint],[data-valentia-rim-moving]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
