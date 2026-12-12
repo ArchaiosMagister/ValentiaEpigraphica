@@ -168,3 +168,21 @@ test('GlassTabs: continuous native navigation contour',()=>{
  for(const invalid of [null,[],[1,2,3],[NaN,0,80,44],[0,0,0,44],[0,0,80,Infinity]])assert.equal(rimTransition(invalid,to),null);
  assert.equal(rimTransition(from,[0,0,1,44]),null);
 });
+
+test('GlassCard: bounded bronze reflection restricted to public consultation',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {isPublicCardLight,cardLightOffsets}=new Function(pref+'\nreturn {isPublicCardLight,cardLightOffsets};')();
+ const good={matches:s=>s==='button.list-item[data-open]',querySelector:s=>s==='[aria-label="Consultar inscripción"]'?{}:null};
+ const bad={...good,querySelector:()=>null},disabled={...good,matches:s=>s==='button.list-item[data-open]'||s===':disabled,[aria-disabled="true"]'};
+ const nav={querySelector:()=>({})},main={querySelector:()=>({}),querySelectorAll:()=>[good,bad,disabled]};
+ assert.equal(isPublicCardLight(main,nav,good),true);
+ assert.equal(isPublicCardLight(main,nav,bad),false);
+ assert.equal(isPublicCardLight(main,nav,disabled),false);
+ assert.equal(isPublicCardLight({...main,querySelector:()=>null},nav,good),false);
+ assert.equal(isPublicCardLight(main,{querySelector:()=>null},good),false);
+ assert.equal(isPublicCardLight(main,nav,null),false);
+ const r={left:10,top:20,width:200,height:100};
+ assert.deepEqual(cardLightOffsets(r,10,20),{x:5,y:4});assert.deepEqual(cardLightOffsets(r,210,120),{x:-5,y:-4});assert.deepEqual(cardLightOffsets(r,110,70),{x:0,y:0});
+ for(const [x,y] of [[9,70],[211,70],[110,19],[110,121],[NaN,70]])assert.equal(cardLightOffsets(r,x,y),null);
+ assert.equal(cardLightOffsets({...r,width:0},10,20),null);
+});
