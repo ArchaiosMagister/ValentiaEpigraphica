@@ -217,5 +217,7 @@ test('GlassButton: fixed bronze navigation commands, never a second active lens'
  assert.equal(isNativeCommandLight({...native,querySelector:()=>({})}),false);
  const css=text('glass/valentia.css');
  assert.match(css,/box-shadow:var\(--ve-command-light\),inset 0 1px 0 var\(--ve-shine\),0 2px 6px var\(--ve-depth\)/);
- assert.match(css,/\[aria-current="page"\]\{\s*box-shadow:var\(--ve-command-light,[^)]+\),inset 0 1px 0 var\(--ve-shine\),inset 0 0 0 1px var\(--bronze\)/);
+ assert.match(css,/:is\(body>nav>button\[aria-current="page"\]\):not\([^\n]+\)\{\s*box-shadow:var\(--ve-command-light,[^)]+\),inset 0 1px 0 var\(--ve-shine\),inset 0 0 0 1px var\(--bronze\)/);
+ const target=':is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works))';
+ assert.equal(css.split(target+'[data-valentia-command-glint]').length-1,2,'Active rules must share the base selector specificity');
 });

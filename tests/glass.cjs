@@ -81,6 +81,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
     }
    };
    const initial=await inspect();assert.equal(initial.ready,false);assert.notEqual(initial.selected,'page');
+   // The active tab must retain its bronze selection border. The base
+   // compound selector contains IDs and must not outrank this rule.
+   const selectedShadows=await route.evaluate(n=>getComputedStyle(n).boxShadow);
+   assert.match(selectedShadows,/0px 0px 0px 1px inset/);
    await pointer('pointermove','left');await waitLight(1);const left=await inspect();
    await pointer('pointermove','right');await waitLight(-1);const right=await inspect();
    assert.notEqual(left.shadow,initial.shadow);assert.notEqual(left.shadow,right.shadow);

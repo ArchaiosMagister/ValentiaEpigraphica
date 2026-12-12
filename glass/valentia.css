@@ -121,13 +121,13 @@
    box-shadow:var(--ve-command-light),inset 0 1px 0 var(--ve-shine),0 2px 6px var(--ve-depth);
    transition:scale .34s var(--ve-press-spring,cubic-bezier(.2,.8,.2,1.15)),box-shadow .21s cubic-bezier(.2,.8,.2,1);
   }
-  html[data-valentia-style="glass"] body>nav:not([data-schola-optics-ready])>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"])[aria-current="page"]{
+  html[data-valentia-style="glass"] :is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works)):is(body>nav>button[aria-current="page"]):not([data-schola-optics-ready],[data-schola-optics-ready] *){
    box-shadow:var(--ve-command-light,inset 0 0 7px -3px transparent),inset 0 1px 0 var(--ve-shine),inset 0 0 0 1px var(--bronze);
   }
-  html[data-valentia-style="glass"] [data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
+  html[data-valentia-style="glass"] :is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works))[data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
    --ve-command-light:inset var(--ve-command-light-x,0px) var(--ve-command-light-y,0px) 7px -3px rgb(255 235 198 / .95);
   }
-  html:is([data-theme="dark"],[data-theme="oled"])[data-valentia-style="glass"] [data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
+  html:is([data-theme="dark"],[data-theme="oled"])[data-valentia-style="glass"] :is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works))[data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
    --ve-command-light:inset var(--ve-command-light-x,0px) var(--ve-command-light-y,0px) 7px -3px rgb(218 183 126 / .8);
   }
   html[data-valentia-style="glass"] [data-valentia-gleam]:not([data-schola-optics-ready]){
