@@ -153,3 +153,18 @@ test('GlassPopover: bounded independent axes, original springs and invisible ter
  assert.deepEqual(popoverRimFrames(step,morph,{width:0,height:200},a),[]);
  assert.deepEqual(popoverRimFrames(step,null,p,a),[]);
 });
+
+
+test('GlassTabs: continuous native navigation contour',()=>{
+ const source=text('glass/adapter.js');
+ const pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {SELECTION_MS,localRimBox,rimTransition}=new Function(pref+'\nreturn {SELECTION_MS,localRimBox,rimTransition};')();
+ assert.equal(SELECTION_MS,440);
+ assert.deepEqual(localRimBox({left:10,top:20},{left:60,top:28,width:80,height:44},{clientLeft:1,clientTop:2}),[49,6,80,44]);
+ assert.equal(localRimBox({left:10,top:20},{left:60,top:28,width:0,height:44}),null);
+ const from=[20,10,80,44],to=[110,10,100,44];
+ assert.equal(rimTransition(from,to),'translate(-90px,0px) scale(0.8,1)');
+ assert.equal(rimTransition(to,to),'translate(0px,0px) scale(1,1)');
+ for(const invalid of [null,[],[1,2,3],[NaN,0,80,44],[0,0,0,44],[0,0,80,Infinity]])assert.equal(rimTransition(invalid,to),null);
+ assert.equal(rimTransition(from,[0,0,1,44]),null);
+});
