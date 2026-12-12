@@ -21,10 +21,25 @@
  }
  html[data-valentia-style="glass"] body>nav>button[aria-current=page]{box-shadow:inset 0 1px 0 var(--ve-shine),inset 0 0 0 1px var(--bronze)}
  html[data-valentia-style="glass"] .list-item{
-  border-radius:14px;box-shadow:inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .08),0 26.4px 55.9px rgb(0 0 0 / .08);
+  border-radius:14px;--ve-card-light:inset 0 0 7px -3px rgb(255 247 225 / 0);
+  box-shadow:var(--ve-card-light),inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .08),0 26.4px 55.9px rgb(0 0 0 / .08);
  }
- html[data-theme="dark"][data-valentia-style="glass"] .list-item{box-shadow:inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .14),0 26.4px 55.9px rgb(0 0 0 / .12)}
- html[data-theme="oled"][data-valentia-style="glass"] .list-item{box-shadow:inset 0 1px 0 var(--ve-shine),0 1px 8px rgb(0 0 0 / .2)}
+ html[data-theme="dark"][data-valentia-style="glass"] .list-item{box-shadow:var(--ve-card-light),inset 0 1px 0 var(--ve-shine),0 16.5px 36px rgb(0 0 0 / .14),0 26.4px 55.9px rgb(0 0 0 / .12)}
+ html[data-theme="oled"][data-valentia-style="glass"] .list-item{box-shadow:var(--ve-card-light),inset 0 1px 0 var(--ve-shine),0 1px 8px rgb(0 0 0 / .2)}
+ /* Only catalogue cards in public consultation receive a moving
+    bronze reflection. Native inscription labels and hit areas stay put. */
+ html[data-valentia-style="glass"] #main button.list-item[data-valentia-card-command]:is(:hover,:active){transform:none;translate:none;scale:none}
+ @media(prefers-reduced-motion:no-preference){
+  html[data-valentia-style="glass"] #main button.list-item[data-valentia-card-command]{
+   transition:box-shadow 210ms var(--ve-press-spring,cubic-bezier(.2,.8,.2,1)),border-color .22s ease;
+  }
+  html[data-valentia-style="glass"] #main button.list-item[data-valentia-card-command][data-valentia-card-glint]{
+   --ve-card-light:inset var(--ve-card-light-x,0px) var(--ve-card-light-y,0px) 7px -3px rgb(255 235 198 / .95);
+  }
+  html:is([data-theme="dark"],[data-theme="oled"])[data-valentia-style="glass"] #main button.list-item[data-valentia-card-command][data-valentia-card-glint]{
+   --ve-card-light:inset var(--ve-card-light-x,0px) var(--ve-card-light-y,0px) 7px -3px rgb(218 183 126 / .8);
+  }
+ }
  html[data-valentia-style="glass"] :is(.consultation-banner,.device-preparation,#student-guide[open]){
   border-radius:14px;box-shadow:inset 0 1px 0 var(--ve-shine),0 7px 22px var(--ve-depth);
  }
@@ -81,10 +96,10 @@
    border:1.5px solid var(--ve-rim);box-shadow:inset 0 1px 6px var(--ve-shine),inset 0 -1px 3px var(--ve-depth);
    opacity:0;pointer-events:none;transform-origin:center;
   }
-  html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host]){
+  html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host],[data-valentia-card-command]){
    transition:scale .34s var(--ve-press-spring,cubic-bezier(.2,.8,.2,1.15)),box-shadow .24s ease;
   }
-  html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host],:disabled):active{scale:.98}
+  html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host],[data-valentia-card-command],:disabled):active{scale:.98}
   html[data-valentia-style="glass"] [data-valentia-gleam]:not([data-schola-optics-ready]){
    background-image:radial-gradient(ellipse at var(--ve-gleam-x,50%) var(--ve-gleam-y,25%),var(--ve-gloss),transparent 74%);
    box-shadow:inset 0 1px 0 var(--ve-shine),0 5px 16px var(--ve-depth);

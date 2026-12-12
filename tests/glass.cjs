@@ -187,6 +187,52 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   });
   await settled();
   assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
+  // Public catalogue only. Check actual painted reflections on native
+  // inscription buttons, without opening or reading an inscription.
+  const card=page.locator('#main button.list-item[data-open]').first();
+  await page.waitForFunction(()=>document.querySelectorAll('#main [data-valentia-card-command]').length===8&&!document.querySelector('#main [data-valentia-motion]'));
+  await card.scrollIntoViewIfNeeded();
+  await page.mouse.move(1,1);
+  const cardState=()=>card.evaluate(n=>{
+   const r=n.getBoundingClientRect(),t=n.querySelector('.list-title').getBoundingClientRect(),s=getComputedStyle(n);
+   return {rect:[r.x,r.y,r.width,r.height],label:[t.x-r.x,t.y-r.y,t.width,t.height],light:[parseFloat(n.style.getPropertyValue('--ve-card-light-x')),parseFloat(n.style.getPropertyValue('--ve-card-light-y'))],transform:s.transform,scale:s.scale,opacity:s.opacity,shadow:s.boxShadow,glint:n.hasAttribute('data-valentia-card-glint')};
+  });
+  const baseCard=await cardState(),[cx,cy,cw,ch]=baseCard.rect;
+  assert.ok(cw>40&&ch>40&&!baseCard.glint);
+  const settleLight=()=>page.waitForFunction(()=>{
+   const n=document.querySelector('[data-valentia-card-glint]');if(!n)return false;
+   const first=getComputedStyle(n).boxShadow.replace(/^rgba?\([^)]*\)\s*/,'').replace(/\s*rgba?\([^)]*\)/g,'').split(',')[0];
+   const v=[...first.matchAll(/(-?\d+(?:\.\d+)?)px/g)].map(m=>Number(m[1]));
+   return v.length>=4&&Math.abs(v[0]-parseFloat(n.style.getPropertyValue('--ve-card-light-x')))<.35&&Math.abs(v[1]-parseFloat(n.style.getPropertyValue('--ve-card-light-y')))<.35;
+  });
+  await page.mouse.move(cx+8,cy+8);
+  await page.waitForFunction(()=>parseFloat(document.querySelector('[data-valentia-card-glint]')?.style.getPropertyValue('--ve-card-light-x'))>2);
+  await settleLight();const left=await cardState();
+  await page.mouse.move(cx+cw-8,cy+ch-8);
+  await page.waitForFunction(()=>parseFloat(document.querySelector('[data-valentia-card-glint]')?.style.getPropertyValue('--ve-card-light-x'))<-2);
+  await settleLight();const right=await cardState();
+  assert.ok(left.glint&&right.glint&&left.light[0]>2&&right.light[0]<-2&&left.light[1]>1&&right.light[1]<-1,JSON.stringify({left,right}));
+  assert.notEqual(left.shadow,right.shadow);
+  for(const current of [left,right]){
+   assert.equal(current.transform,'none');assert.equal(current.scale,'none');assert.equal(current.opacity,baseCard.opacity);
+   for(const k of ['rect','label'])assert.ok(current[k].every((v,i)=>Math.abs(v-baseCard[k][i])<.75),k+' '+JSON.stringify({current,baseCard}));
+  }
+  await capture('catalogue-card-light');
+  await page.mouse.move(1,1);
+  await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-glint]'));
+  assert.ok((await cardState()).light.every(Number.isNaN));
+  await card.dispatchEvent('pointerdown',{pointerType:'touch',isPrimary:true,pointerId:31,button:0,clientX:cx+8,clientY:cy+8,bubbles:true});
+  await page.waitForFunction(()=>!!document.querySelector('[data-valentia-card-glint]'));
+  await card.dispatchEvent('pointercancel',{pointerType:'touch',isPrimary:true,pointerId:31,button:0,clientX:cx+8,clientY:cy+8,bubbles:true});
+  await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-glint]'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  await page.mouse.move(cx+8,cy+8);
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  assert.equal(await page.locator('[data-valentia-card-glint]').count(),0);
+  await page.mouse.move(1,1);await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
   for(const width of [320,390,820,1180]){
    await page.setViewportSize({width,height:844});
    await nav.locator('[data-tab=list]').tap();
@@ -209,9 +255,11 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await nav.locator('[data-tab=route]').tap();
    assert.equal(await nav.locator('[data-tab=route]').getAttribute('aria-current'),'page');
    assert.ok(await page.locator('#map').isVisible());
+   await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-command],[data-valentia-card-glint]'));
   }
   await nav.locator('[data-tab=list]').tap();
   await page.locator('.list-item[data-open="1"]').tap();
+  await page.waitForFunction(()=>!document.querySelector('[data-valentia-card-command],[data-valentia-card-glint]'));
 
   const disclosureTest=page.locator('.inscription-translation'),summary=disclosureTest.locator(':scope > summary');
   await summary.scrollIntoViewIfNeeded();
@@ -304,7 +352,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
