@@ -113,6 +113,7 @@
  }
  @media(prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){
   [data-schola-optics-canvas],[data-valentia-dialog-clip],[data-valentia-popup-clip]{display:none!important}
+  [data-valentia-rim-ring]{transform:none!important}
  }
  @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active){[data-valentia-rim-clip]{display:none!important}}
 }

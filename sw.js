@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc44-cristal-popover';
+const release = '1.0-rc45-cristal-nav';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([
