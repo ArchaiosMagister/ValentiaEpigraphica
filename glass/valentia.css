@@ -114,6 +114,22 @@
    transition:scale .34s var(--ve-press-spring,cubic-bezier(.2,.8,.2,1.15)),box-shadow .24s ease;
   }
   html[data-valentia-style="glass"] :is(body>nav>button,#theme,#how-it-works,#install-app,#check-device,#consult-start,#consult-register,.list-item,.back,.next-inscription,.actions>button,#close-guide,#guide-done):not([data-schola-optics-host],[data-valentia-card-command],:disabled):active{scale:.98}
+  /* Stable command reflection, used only while no optical surface or
+     travelling selection contour owns this part of the shell. */
+  html[data-valentia-style="glass"] :is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works)):not([data-schola-optics-ready],[data-schola-optics-ready] *){
+   --ve-command-light:inset 0 0 7px -3px rgb(255 235 198 / 0);
+   box-shadow:var(--ve-command-light),inset 0 1px 0 var(--ve-shine),0 2px 6px var(--ve-depth);
+   transition:scale .34s var(--ve-press-spring,cubic-bezier(.2,.8,.2,1.15)),box-shadow .21s cubic-bezier(.2,.8,.2,1);
+  }
+  html[data-valentia-style="glass"] body>nav:not([data-schola-optics-ready])>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"])[aria-current="page"]{
+   box-shadow:var(--ve-command-light,inset 0 0 7px -3px transparent),inset 0 1px 0 var(--ve-shine),inset 0 0 0 1px var(--bronze);
+  }
+  html[data-valentia-style="glass"] [data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
+   --ve-command-light:inset var(--ve-command-light-x,0px) var(--ve-command-light-y,0px) 7px -3px rgb(255 235 198 / .95);
+  }
+  html:is([data-theme="dark"],[data-theme="oled"])[data-valentia-style="glass"] [data-valentia-command-glint]:not([data-schola-optics-ready],[data-schola-optics-ready] *,[data-valentia-rim-moving] *,:disabled,[aria-disabled="true"]){
+   --ve-command-light:inset var(--ve-command-light-x,0px) var(--ve-command-light-y,0px) 7px -3px rgb(218 183 126 / .8);
+  }
   html[data-valentia-style="glass"] [data-valentia-gleam]:not([data-schola-optics-ready]){
    background-image:radial-gradient(ellipse at var(--ve-gleam-x,50%) var(--ve-gleam-y,25%),var(--ve-gloss),transparent 74%);
    box-shadow:inset 0 1px 0 var(--ve-shine),0 5px 16px var(--ve-depth);

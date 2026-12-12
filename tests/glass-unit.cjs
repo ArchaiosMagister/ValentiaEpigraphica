@@ -201,3 +201,21 @@ test('GlassCard arrival: bounded decorative contour and stagger',()=>{
  assert.ok(frames.slice(0,-1).every(f=>{const scale=Number(f.transform.match(/^scale\(([\d.]+)\)$/)[1]);return scale>=.955&&scale<=1.006;}));
  const css=text('glass/valentia.css');assert.match(css,/\[data-valentia-card-arrival-clip\]\{[^}]*contain:paint;pointer-events:none/);assert.match(css,/\[data-valentia-card-arrival-ring\]\{[^}]*opacity:0;pointer-events:none/);
 });
+
+test('GlassButton: fixed bronze navigation commands, never a second active lens',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {COMMAND_LIGHT_TARGETS,isNativeCommandLight}=new Function(pref+'\nreturn {COMMAND_LIGHT_TARGETS,isNativeCommandLight};')();
+ assert.equal(COMMAND_LIGHT_TARGETS,'body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works)');
+ const native={matches:s=>s===COMMAND_LIGHT_TARGETS,closest:()=>null,querySelector:()=>null};
+ assert.equal(isNativeCommandLight(native),true);
+ assert.equal(isNativeCommandLight(null),false);
+ assert.equal(isNativeCommandLight({...native,matches:()=>false}),false);
+ assert.equal(isNativeCommandLight({...native,matches:s=>s===COMMAND_LIGHT_TARGETS||s===':disabled,[aria-disabled="true"]'}),false);
+ for(const ancestor of ['[hidden]','[inert]','dialog','[data-schola-optics-ready]','[data-valentia-rim-moving]']){
+   assert.equal(isNativeCommandLight({...native,closest:s=>s.includes(ancestor)?{}:null}),false);
+ }
+ assert.equal(isNativeCommandLight({...native,querySelector:()=>({})}),false);
+ const css=text('glass/valentia.css');
+ assert.match(css,/box-shadow:var\(--ve-command-light\),inset 0 1px 0 var\(--ve-shine\),0 2px 6px var\(--ve-depth\)/);
+ assert.match(css,/\[aria-current="page"\]\{\s*box-shadow:var\(--ve-command-light,[^)]+\),inset 0 1px 0 var\(--ve-shine\),inset 0 0 0 1px var\(--bronze\)/);
+});
