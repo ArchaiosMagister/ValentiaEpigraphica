@@ -101,6 +101,23 @@ async function theme(page, value) {
     await page.locator('#consult-register').click();
     assert.equal(await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),original);
     assert.ok(await page.locator('#group-form').isVisible());
+    // Regression: WebKit's native button may wrap a second line below the
+    // control even when document-level overflow is absent. Use the actual
+    // registration form and retain all label text.
+    for(const width of [320,375,390,412]){
+      await page.setViewportSize({width,height:844});
+      const submit=page.locator('#group-form button[type=submit]');
+      await submit.scrollIntoViewIfNeeded();
+      const sample=await submit.evaluate(e=>{
+        const r=e.getBoundingClientRect(),range=document.createRange();
+        range.selectNodeContents(e);
+        const text=[...range.getClientRects()].filter(t=>t.width>2&&t.height>2);
+        return {height:r.height,contained:text.length>0&&text.every(t=>t.left>=r.left-2&&t.right<=r.right+2&&t.top>=r.top-2&&t.bottom<=r.bottom+2),
+          label:e.textContent.trim(),overflow:document.documentElement.scrollWidth-innerWidth};
+      });
+      assert.equal(sample.label,'Generar QR de inscripción');
+      assert.ok(sample.height>=44&&sample.contained&&sample.overflow<=1,'Registration label: '+JSON.stringify(sample));
+    }
     await page.locator('#group-school').selectOption('veles');
     await page.locator('#group-code').fill('V-123456789ABC');
     await page.locator('#group-names').fill('Manuel\nAndrea\nJuan');
