@@ -98,6 +98,48 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await pointer('pointercancel','left','touch');await plain.waitForFunction(()=>!document.querySelector('[data-valentia-command-glint]'));
    await pointer('pointermove','right','touch');await plain.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    assert.equal(await list.getAttribute('data-valentia-command-glint'),null);
+   // A complete short touch between rendering frames may illuminate
+   // the native tab, but must never trigger navigation itself.
+   const touchAudit=await list.evaluate(n=>{
+    const r=n.getBoundingClientRect(),box=()=>{const q=n.getBoundingClientRect(),s=getComputedStyle(n);return {geometry:[q.x,q.y,q.width,q.height],fill:s.backgroundColor,image:s.backgroundImage,ink:s.color,label:n.textContent,selected:n.getAttribute('aria-current'),transform:s.transform,opacity:s.opacity};};
+    const before=box(),event=(type,id,x=r.left+r.width/2,y=r.top+r.height/2,primary=true,target=n)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:id,isPrimary:primary,button:0,clientX:x,clientY:y}));
+    let clicks=0;const listener=()=>clicks++;n.addEventListener('click',listener);
+    try{
+     event('pointerdown',81);event('pointerup',81);
+     const clip=n.querySelector(':scope>[data-valentia-touch-clip]'),ring=clip?.firstElementChild,a=ring?.getAnimations()[0];
+     if(!a)return {missing:true,before,style:document.documentElement.dataset.valentiaStyle,optics:document.documentElement.dataset.valentiaOptics,focus:document.activeElement?.tagName,moving:!!n.closest('[data-valentia-rim-moving]')};
+     a.pause();a.currentTime=55;
+     return {before,after:box(),duration:a.effect.getTiming().duration,opacity:Number(getComputedStyle(ring).opacity),transform:getComputedStyle(ring).transform,inert:clip.inert,aria:clip.getAttribute('aria-hidden'),pointer:getComputedStyle(clip).pointerEvents,contained:getComputedStyle(clip).contain.includes('paint'),clicks,count:document.querySelectorAll('[data-valentia-touch-clip]').length};
+    }finally{n.removeEventListener('click',listener);}
+   });
+   assert.ok(!touchAudit.missing,JSON.stringify(touchAudit));assert.deepEqual(touchAudit.after,touchAudit.before);
+   assert.equal(touchAudit.duration,160);assert.ok(touchAudit.opacity>.2&&touchAudit.transform!=='none');
+   assert.equal(touchAudit.inert,true);assert.equal(touchAudit.aria,'true');assert.equal(touchAudit.pointer,'none');assert.equal(touchAudit.contained,true);assert.equal(touchAudit.clicks,0);assert.equal(touchAudit.count,1);
+   await plain.screenshot({path:path.join(root,'glass-screenshots',engine+'-bronze-touch-echo.png'),animations:'allow'});
+   await list.evaluate(n=>n.querySelector('[data-valentia-touch-ring]')?.getAnimations()[0]?.play());
+   await plain.waitForFunction(()=>!document.querySelector('[data-valentia-touch-clip],[data-valentia-touch-static]'));
+   const rejected=await list.evaluate(n=>{
+    const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,counts=[];
+    const event=(type,id,dx=0,primary=true,target=n)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:id,isPrimary:primary,button:0,clientX:x+dx,clientY:y}));
+    const check=()=>counts.push(document.querySelectorAll('[data-valentia-touch-clip]').length);
+    event('pointerdown',82);event('pointermove',82,15);event('pointermove',82);event('pointerup',82);check();
+    event('pointerdown',83);event('pointercancel',83);event('pointerup',83);check();
+    event('pointerdown',84);event('pointerdown',85,0,false);event('pointerup',84);check();
+    event('pointerdown',86);event('pointerup',86,r.width,true,document.body);check();
+    event('pointerdown',87);window.dispatchEvent(new Event('scroll'));event('pointerup',87);check();
+    return counts;
+   });
+   assert.deepEqual(rejected,[0,0,0,0,0]);
+   await plain.emulateMedia({reducedMotion:'reduce'});
+   await plain.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.querySelector('[data-valentia-touch-clip]'));
+   const reduced=await list.evaluate(n=>{
+    const r=n.getBoundingClientRect();
+    for(const type of ['pointerdown','pointerup'])n.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:88,isPrimary:true,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+    return {motion:matchMedia('(prefers-reduced-motion: reduce)').matches,count:document.querySelectorAll('[data-valentia-touch-clip]').length};
+   });
+   assert.deepEqual(reduced,{motion:true,count:0});
+   await plain.emulateMedia({reducedMotion:'no-preference'});
+   await plain.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&document.documentElement.dataset.valentiaOptics==='fallback'&&!document.querySelector('[data-valentia-rim-moving]'));
    // Observe the native selection motion before clicking. While it
    // travels, a pointer event cannot add a second reflection.
    await plain.evaluate(()=>{
@@ -113,6 +155,12 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await pointer('pointermove','left');
    await plain.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    assert.equal(await list.getAttribute('data-valentia-command-glint'),null);
+   const movingEcho=await list.evaluate(n=>{
+    const r=n.getBoundingClientRect();
+    for(const type of ['pointerdown','pointerup'])n.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:89,isPrimary:true,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+    return document.querySelectorAll('[data-valentia-touch-clip]').length;
+   });
+   assert.equal(movingEcho,0);
    await plain.evaluate(()=>{window.__stopMovingBronze();delete window.__stopMovingBronze;delete window.__movingBronze;document.querySelector('body>nav [data-valentia-rim-ring]').getAnimations()[0]?.play();});
    await plain.waitForFunction(()=>!document.querySelector('[data-valentia-rim-moving]'));
    assert.equal(await plain.locator('.list-item').count(),8);
@@ -485,7 +533,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   const progress=await page.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1'));
   await page.locator('.device-preparation summary').tap();
   await picker.selectOption('classic');
-  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint],[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static],[data-valentia-command-glint],[data-valentia-rim-moving]').count(),0);
+  assert.equal(await page.locator('[data-schola-glass-active],[data-valentia-rim-clip],[data-valentia-motion],[data-valentia-gleam],[data-valentia-disclosure],[data-valentia-field-glint],[data-valentia-local-sweep],[data-valentia-sweep-static],[data-valentia-card-command],[data-valentia-card-glint],[data-valentia-card-arrival-clip],[data-valentia-card-arrival-static],[data-valentia-command-glint],[data-valentia-rim-moving],[data-valentia-touch-clip],[data-valentia-touch-static]').count(),0);
   await picker.selectOption('glass');
   assert.equal(await page.locator('#registration-code').inputValue(),code);
   assert.equal(await page.locator('#registration-qr svg').evaluate(el=>new XMLSerializer().serializeToString(el)),svg);
