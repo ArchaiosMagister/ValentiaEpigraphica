@@ -51,7 +51,17 @@ export function isNativeCommandLight(node){
  return Boolean(node?.matches?.(COMMAND_LIGHT_TARGETS)&&!node.matches(':disabled,[aria-disabled="true"]')&&!node.closest('[hidden],[inert],dialog,[data-schola-optics-ready],[data-valentia-rim-moving]')&&!node.querySelector('input,textarea,select,button,a[href],iframe,[contenteditable],canvas:not([data-schola-optics-canvas])'));
 }
 // CSS-only echo of the original touch pulse. Keep the same fixed
-// navigation allowlist; no data, cards, registration or installation.
+// navigation and public consultation boundaries; no registered data.
+export function isPublicCardTouch(main,nav,node){
+ return Boolean(isPublicCardLight(main,nav,node)&&
+  !node.closest('[hidden],[inert],dialog,[aria-busy="true"],[data-schola-optics-host],[data-schola-optics-ready]')&&
+  !node.querySelector('input,textarea,select,button,a[href],iframe,[contenteditable],canvas,[data-schola-optics-host]'));
+}
+export function touchEchoBounds(r,card=false){
+ if(!r||![r.width,r.height].every(Number.isFinite)||r.width<2||r.height<2)return false;
+ const [w,h,area]=card?[920,180,140000]:[420,100,42000];
+ return r.width<=w&&r.height<=h&&r.width*r.height<=area;
+}
 export function touchPulseMs(seconds){return Math.round(seconds*1000);}
 export function touchRimFrames(){
  return [{offset:0,opacity:.72,transform:'scale(.985)'},{offset:.18,opacity:.85,transform:'scale(1.015)'},{offset:.50,opacity:.42,transform:'scale(1.005)'},{offset:1,opacity:0,transform:'none'}];
@@ -449,16 +459,21 @@ export function mountValentiaGlass(picker){
  }
  function clearTouchFeedback(){cancelPendingTap();clearTouchEcho();}
  function touchEligible(node){
-  if(!node||!commandLightEligible(node)||choice==='classic'||root.dataset.valentiaOptics!=='fallback'||
+  if(!node||choice==='classic'||root.dataset.valentiaOptics!=='fallback'||node.matches('[aria-busy="true"]')||
      node.closest('[data-schola-optics-host]')||[motion,transparency,contrast,forced].some(q=>q.matches||matchMedia(q.media).matches))return false;
-  return !doc.activeElement?.matches('input,textarea,select,[contenteditable]');
+  const card=node.matches('.list-item');
+  if(card){
+   if(!shellEffects()||!isPublicCardTouch(main,nav,node)||!cardCommands.has(node)||preparationRim||guideRim||
+      animations.has(node)||cardArrivals.has(node)||rim?.animation||node.closest('[data-valentia-motion]'))return false;
+  }else if(!commandLightEligible(node))return false;
+  return touchEchoBounds(rect(node),card)&&!doc.activeElement?.matches('input,textarea,select,[contenteditable]');
  }
  function animateTouchEcho(node){
   if(!touchEligible(node)||!node.animate)return false;
   clearTouchEcho();
   if(motionCount()>=MAX_MOTIONS)return false;
   const r=rect(node),style=getComputedStyle(node);
-  if(!r||r.width>420||r.height>100||r.width*r.height>42000||style.display==='contents'||style.display==='inline')return false;
+  if(!touchEchoBounds(r,node.matches('.list-item'))||style.display==='contents'||style.display==='inline')return false;
   if(style.position==='static'&&[...node.querySelectorAll('*')].some(n=>['absolute','fixed','sticky'].includes(getComputedStyle(n).position)))return false;
   if(style.position==='static'){
    node.dataset.valentiaTouchStatic='';
@@ -539,7 +554,7 @@ export function mountValentiaGlass(picker){
    removeGleam();if(!field&&!card&&!command&&getComputedStyle(node).backgroundImage!=='none')return;
    gleam={node,field:Boolean(field),card,command,vars:vars(node,field?FIELD_GLEAM:card?CARD_GLEAM:command?COMMAND_GLEAM:GLEAM)};
   }
-  if(command)startTouchTap(event,node);
+  if(command||card)startTouchTap(event,node);
   point={x:event.clientX,y:event.clientY};if(!gleamFrame)gleamFrame=requestAnimationFrame(paintGleam);
  }
  function leave(event){

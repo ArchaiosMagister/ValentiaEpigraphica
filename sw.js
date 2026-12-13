@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'valentia-epigraphica:' + scope + ':';
-const release = '1.0-rc49-cristal-touch-echo';
+const release = '1.0-rc50-cristal-catalogue-touch';
 const version = prefix + release;
 const index = new URL('index.html', scope).href;
 const assets = new Set([
