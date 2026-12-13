@@ -165,6 +165,59 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
    await plain.waitForFunction(()=>!document.querySelector('[data-valentia-rim-moving]'));
    assert.equal(await plain.locator('.list-item').count(),8);
    assert.equal(await plain.locator('[data-schola-optics-canvas]').count(),0);
+   // Public consultation cards share the same 160 ms native touch echo.
+   // First let the independent arrival and selection contours finish.
+   const publicCard=plain.locator('#main button.list-item[data-open="1"]');
+   await publicCard.scrollIntoViewIfNeeded();await publicCard.blur();await plain.mouse.move(1,1);
+   await plain.waitForFunction(()=>document.querySelector('#main button.list-item[data-open="1"]')?.hasAttribute('data-valentia-card-command')&&
+     document.documentElement.dataset.valentiaOptics==='fallback'&&!document.querySelector('[data-valentia-card-arrival-clip],[data-valentia-rim-moving],[data-valentia-card-glint],[data-valentia-motion]'));
+   const cardEcho=await publicCard.evaluate(n=>{
+    const r=n.getBoundingClientRect(),label=n.querySelector('.list-title,strong')||n;
+    const state=()=>{const q=n.getBoundingClientRect(),l=label.getBoundingClientRect(),s=getComputedStyle(n);return {geometry:[q.x,q.y,q.width,q.height],label:[l.x-q.x,l.y-q.y,l.width,l.height],fill:s.backgroundColor,image:s.backgroundImage,ink:s.color,shadow:s.boxShadow,text:n.textContent,command:n.getAttribute('data-open'),transform:s.transform,scale:s.scale,opacity:s.opacity};};
+    const event=(type,id,dx=0,primary=true,target=n)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:id,isPrimary:primary,button:0,clientX:r.left+r.width/2+dx,clientY:r.top+r.height/2}));
+    const before=state();let clicks=0;const listener=()=>clicks++;n.addEventListener('click',listener);
+    try{
+     event('pointerdown',91);event('pointerup',91);
+     const clip=n.querySelector(':scope>[data-valentia-touch-clip]'),ring=clip?.firstElementChild,a=ring?.getAnimations()[0];
+     if(!a)return {missing:true,before,style:document.documentElement.dataset.valentiaStyle,optics:document.documentElement.dataset.valentiaOptics,focus:document.activeElement?.tagName,marked:n.hasAttribute('data-valentia-card-command'),arrival:!!n.querySelector('[data-valentia-card-arrival-clip]')};
+     a.pause();a.currentTime=55;
+     const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+     return {before,after:state(),duration:a.effect.getTiming().duration,opacity:Number(getComputedStyle(ring).opacity),inert:clip.inert,aria:clip.getAttribute('aria-hidden'),pointer:getComputedStyle(clip).pointerEvents,contained:getComputedStyle(clip).contain.includes('paint'),hit:n.contains(hit)&&!hit?.closest('[data-valentia-touch-clip]'),clicks,count:document.querySelectorAll('[data-valentia-touch-clip]').length};
+    }finally{n.removeEventListener('click',listener);}
+   });
+   assert.ok(!cardEcho.missing,JSON.stringify(cardEcho));assert.deepEqual(cardEcho.after,cardEcho.before);
+   assert.equal(cardEcho.duration,160);assert.ok(cardEcho.opacity>.2);
+   assert.deepEqual([cardEcho.inert,cardEcho.aria,cardEcho.pointer,cardEcho.contained,cardEcho.hit,cardEcho.clicks,cardEcho.count],[true,'true','none',true,true,0,1]);
+   await plain.screenshot({path:path.join(root,'glass-screenshots',engine+'-catalogue-touch-echo.png'),animations:'allow'});
+   await publicCard.evaluate(n=>n.querySelector('[data-valentia-touch-ring]')?.getAnimations()[0]?.play());
+   await plain.waitForFunction(()=>!document.querySelector('[data-valentia-touch-clip],[data-valentia-touch-static]'));
+   const cardRejected=await publicCard.evaluate(n=>{
+    const r=n.getBoundingClientRect(),counts=[];
+    const event=(type,id,dx=0,primary=true,target=n)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:id,isPrimary:primary,button:0,clientX:r.left+r.width/2+dx,clientY:r.top+r.height/2}));
+    const check=()=>counts.push(document.querySelectorAll('[data-valentia-touch-clip]').length);
+    event('pointerdown',92);event('pointermove',92,15);event('pointermove',92);event('pointerup',92);check();
+    event('pointerdown',93);event('pointerdown',94,0,false);event('pointerup',93);check();
+    event('pointerdown',95);window.dispatchEvent(new Event('scroll'));event('pointerup',95);check();
+    n.setAttribute('aria-busy','true');try{event('pointerdown',96);event('pointerup',96);check();}finally{n.removeAttribute('aria-busy');}
+    n.setAttribute('data-schola-optics-host','test');try{event('pointerdown',97);event('pointerup',97);check();}finally{n.removeAttribute('data-schola-optics-host');}
+    // Temporarily withdraw the public-consultation boundary, without
+    // changing any record or inventing a registered pupil.
+    const banner=n.parentElement.querySelector(':scope > .consultation-banner'),sibling=banner.nextSibling;
+    banner.remove();try{event('pointerdown',98);event('pointerup',98);check();}finally{n.parentElement.insertBefore(banner,sibling);}
+    return counts;
+   });
+   assert.deepEqual(cardRejected,[0,0,0,0,0,0]);
+   await plain.emulateMedia({reducedMotion:'reduce'});
+   const cardReduced=await publicCard.evaluate(n=>{
+    const r=n.getBoundingClientRect();
+    for(const type of ['pointerdown','pointerup'])n.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'touch',pointerId:99,isPrimary:true,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
+    return {motion:matchMedia('(prefers-reduced-motion: reduce)').matches,count:document.querySelectorAll('[data-valentia-touch-clip]').length};
+   });
+   assert.deepEqual(cardReduced,{motion:true,count:0});
+   await plain.emulateMedia({reducedMotion:'no-preference'});
+   await plain.waitForFunction(()=>document.documentElement.dataset.valentiaOptics==='fallback');
+   await publicCard.press('Enter');await plain.locator('#latin-text').waitFor();
+   await plain.waitForFunction(()=>!document.querySelector('[data-valentia-card-command],[data-valentia-touch-clip],[data-valentia-touch-static]'));
    assert.equal(await plain.evaluate(()=>localStorage.getItem('valentia-epigraphica-v1')),originalRecord);
    assert.deepEqual(fallbackErrors,[]);
   }finally{await fallback.close();}

@@ -236,3 +236,26 @@ test('Bronze CSS touch echo: original pulse duration and bounded clipped light',
  assert.match(css,/\[data-valentia-touch-clip\]\{[^}]*contain:paint;pointer-events:none/);
  assert.match(css,/\[data-valentia-touch-ring\]\{[^}]*opacity:0;transform-origin:center;pointer-events:none/);
 });
+
+test('Bronze CSS card echo: consultation only, with existing card surface bounds',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {isPublicCardTouch,touchEchoBounds}=new Function(pref+'\nreturn {isPublicCardTouch,touchEchoBounds};')();
+ const good={matches:s=>s==='button.list-item[data-open]',closest:()=>null,querySelector:s=>s==='[aria-label="Consultar inscripción"]'?{}:null};
+ const nav={querySelector:()=>({})},main={querySelector:()=>({}),querySelectorAll:()=>[good]};
+ assert.equal(isPublicCardTouch(main,nav,good),true);
+ assert.equal(isPublicCardTouch({...main,querySelector:()=>null},nav,good),false);
+ assert.equal(isPublicCardTouch(main,{querySelector:()=>null},good),false);
+ assert.equal(isPublicCardTouch(main,nav,null),false);
+ for(const blocker of ['[hidden]','[inert]','[aria-busy="true"]','[data-schola-optics-host]','[data-schola-optics-ready]','dialog']){
+  const node={...good,closest:s=>s.includes(blocker)?{}:null};
+  assert.equal(isPublicCardTouch({...main,querySelectorAll:()=>[node]},nav,node),false);
+ }
+ for(const blocker of ['input','button','canvas','a[href]']){
+  const node={...good,querySelector:s=>s==='[aria-label="Consultar inscripción"]'||s.includes(blocker)?{}:null};
+  assert.equal(isPublicCardTouch({...main,querySelectorAll:()=>[node]},nav,node),false);
+ }
+ assert.equal(touchEchoBounds({width:420,height:100}),true);
+ assert.equal(touchEchoBounds({width:421,height:100}),false);
+ for(const r of [{width:800,height:100},{width:920,height:150},{width:700,height:180}])assert.equal(touchEchoBounds(r,true),true);
+ for(const r of [{width:921,height:50},{width:200,height:181},{width:900,height:180},{width:0,height:100},{width:NaN,height:100},null])assert.equal(touchEchoBounds(r,true),false);
+});
