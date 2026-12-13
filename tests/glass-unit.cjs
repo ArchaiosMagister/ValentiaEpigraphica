@@ -221,3 +221,18 @@ test('GlassButton: fixed bronze navigation commands, never a second active lens'
  const target=':is(body>nav>button:is([data-tab="route"],[data-tab="list"],[data-tab="results"]),header button:is(#theme,#how-it-works))';
  assert.equal(css.split(target+'[data-valentia-command-glint]').length-1,2,'Active rules must share the base selector specificity');
 });
+
+test('Bronze CSS touch echo: original pulse duration and bounded clipped light',()=>{
+ const source=text('glass/adapter.js'),pref=source.slice(source.indexOf('export const STYLE_KEY'),source.indexOf('export function mountValentiaGlass')).replaceAll('export ','');
+ const {touchPulseMs,touchRimFrames}=new Function(pref+'\nreturn {touchPulseMs,touchRimFrames};')();
+ const nativePulse=Number(text('glass/surface.js').match(/export const TOUCH_PULSE=([.\d]+);/)[1]);
+ assert.equal(nativePulse,.16);assert.equal(touchPulseMs(nativePulse),160);
+ const frames=touchRimFrames();
+ assert.deepEqual(frames.map(f=>f.offset),[0,.18,.50,1]);
+ assert.ok(frames.every(f=>f.opacity>=0&&f.opacity<=.85));
+ assert.deepEqual(frames.at(-1),{offset:1,opacity:0,transform:'none'});
+ assert.match(source,/duration:touchPulseMs\(TOUCH_PULSE\)/);
+ const css=text('glass/valentia.css');
+ assert.match(css,/\[data-valentia-touch-clip\]\{[^}]*contain:paint;pointer-events:none/);
+ assert.match(css,/\[data-valentia-touch-ring\]\{[^}]*opacity:0;transform-origin:center;pointer-events:none/);
+});

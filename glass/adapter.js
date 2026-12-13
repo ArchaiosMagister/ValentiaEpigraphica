@@ -1,7 +1,7 @@
 /* Student-facing presentation only. Original optical shader with procedural
    material; no snapshot of the route, inscriptions, answers or identity. */
 import {createGlassSession} from './runtime.js';
-import {mountGlassSurface} from './surface.js';
+import {mountGlassSurface,createTouchTap,TOUCH_PULSE} from './surface.js';
 export const STYLE_KEY='valentia-epigraphica:glass-style-v1';
 export const MODES=new Set(['classic','glass','auto']);
 export function readStyle(storage){
@@ -49,6 +49,12 @@ export const COMMAND_LIGHT_TARGETS='body>nav>button:is([data-tab="route"],[data-
 const COMMAND_GLEAM=['--ve-command-light-x','--ve-command-light-y'];
 export function isNativeCommandLight(node){
  return Boolean(node?.matches?.(COMMAND_LIGHT_TARGETS)&&!node.matches(':disabled,[aria-disabled="true"]')&&!node.closest('[hidden],[inert],dialog,[data-schola-optics-ready],[data-valentia-rim-moving]')&&!node.querySelector('input,textarea,select,button,a[href],iframe,[contenteditable],canvas:not([data-schola-optics-canvas])'));
+}
+// CSS-only echo of the original touch pulse. Keep the same fixed
+// navigation allowlist; no data, cards, registration or installation.
+export function touchPulseMs(seconds){return Math.round(seconds*1000);}
+export function touchRimFrames(){
+ return [{offset:0,opacity:.72,transform:'scale(.985)'},{offset:.18,opacity:.85,transform:'scale(1.015)'},{offset:.50,opacity:.42,transform:'scale(1.005)'},{offset:1,opacity:0,transform:'none'}];
 }
 // Only the visual preference, never registration, answers or identity.
 const FIELD_TARGET='details.device-preparation[open] select#valentia-style:not([multiple]):not([size])';
@@ -191,6 +197,7 @@ export function mountValentiaGlass(picker){
   mount:(host,kind,gpu,api,_snapshot,options)=>mountGlassSurface(host,kind,gpu,api,texture,{...options,captureRoot:host})});
  let active=false,enabled=false,disposed=false,frame=0,engine=null,enginePromise=null,curves=null,rim=null,viewport='',themeKey='',listKey=null,guideWasOpen=false,gleam=null,gleamFrame=0,point=null;
  const cardCommands=new Set(),cardArrivals=new Map();
+ const touchTap=createTouchTap();let pendingTap=null,touchEcho=null;
  const moving=()=>active&&!motion.matches&&!doc.hidden;
  const seal=doc.querySelector('header .brand>.seal');
  let visualTheme='',sweepTimer=0;
@@ -215,7 +222,7 @@ export function mountValentiaGlass(picker){
   if(!item)return;
   item.animation?.cancel();item.clip.remove();delete preparation.dataset.valentiaPopupStatic;
  }
- function motionCount(){return animations.size+cardArrivals.size+(preparationRim?1:0)+(guideRim?1:0);}
+ function motionCount(){return animations.size+cardArrivals.size+(preparationRim?1:0)+(guideRim?1:0)+(touchEcho?1:0);}
  function animatePreparationRim(){
   clearPreparationRim();
   if(!shellEffects()||!engine?.MORPH||!preparation?.open||!preparation.isConnected||motionCount()>=MAX_MOTIONS||
@@ -411,7 +418,7 @@ export function mountValentiaGlass(picker){
   }catch{clearCardArrival(host);return false;}
  }
  function cancel(node){const a=animations.get(node);if(!a)return;animations.delete(node);a.cancel();delete node.dataset.valentiaMotion;}
- function cancelAll(){clearPreparationRim();clearGuideRim();clearCardArrivals();stopDisclosure();for(const node of [...animations.keys()])cancel(node);stopRim();}
+ function cancelAll(){clearTouchFeedback();clearPreparationRim();clearGuideRim();clearCardArrivals();stopDisclosure();for(const node of [...animations.keys()])cancel(node);stopRim();}
  function animate(node,kind,translate=false){
   if(!moving()||!engine||!node.animate||!rect(node)||motionCount()>=MAX_MOTIONS||node.contains(doc.activeElement)||node.closest('form,#map,#recovery-dialog,#photo-viewer,.registration-card')||node.querySelector('input,textarea,canvas,iframe,img,form,.result-qr')||[...animations.keys()].some(n=>n===node||n.contains(node)||node.contains(n)))return;
   try{
@@ -434,6 +441,59 @@ export function mountValentiaGlass(picker){
  function commandLightEligible(node){
   return shellEffects()&&isNativeCommandLight(node)&&!node.closest('[data-valentia-motion]')&&!preparationRim&&!guideRim&&
     (node.parentElement!==nav||Boolean(rim&&rim.button===selected()&&!rim.animation));
+ }
+ function cancelPendingTap(){pendingTap=null;touchTap.cancel();}
+ function clearTouchEcho(){
+  const item=touchEcho;touchEcho=null;if(!item)return;
+  item.animation?.cancel();item.clip.remove();delete item.node.dataset.valentiaTouchStatic;
+ }
+ function clearTouchFeedback(){cancelPendingTap();clearTouchEcho();}
+ function touchEligible(node){
+  if(!node||!commandLightEligible(node)||choice==='classic'||root.dataset.valentiaOptics!=='fallback'||
+     node.closest('[data-schola-optics-host]')||[motion,transparency,contrast,forced].some(q=>q.matches||matchMedia(q.media).matches))return false;
+  return !doc.activeElement?.matches('input,textarea,select,[contenteditable]');
+ }
+ function animateTouchEcho(node){
+  if(!touchEligible(node)||!node.animate)return false;
+  clearTouchEcho();
+  if(motionCount()>=MAX_MOTIONS)return false;
+  const r=rect(node),style=getComputedStyle(node);
+  if(!r||r.width>420||r.height>100||r.width*r.height>42000||style.display==='contents'||style.display==='inline')return false;
+  if(style.position==='static'&&[...node.querySelectorAll('*')].some(n=>['absolute','fixed','sticky'].includes(getComputedStyle(n).position)))return false;
+  if(style.position==='static'){
+   node.dataset.valentiaTouchStatic='';
+   const after=node.getBoundingClientRect();
+   if(['left','top','width','height'].some(k=>Math.abs(r[k]-after[k])>.5)){delete node.dataset.valentiaTouchStatic;return false;}
+  }
+  const clip=doc.createElement('span'),ring=doc.createElement('span');
+  clip.dataset.valentiaTouchClip='';ring.dataset.valentiaTouchRing='';
+  clip.inert=true;clip.setAttribute('aria-hidden','true');clip.setAttribute('data-glass-skip','');
+  clip.append(ring);node.append(clip);
+  const item={node,clip,animation:null,theme:theme()};touchEcho=item;
+  try{
+   const animation=ring.animate(touchRimFrames(),{duration:touchPulseMs(TOUCH_PULSE),easing:'linear',fill:'none'});
+   item.animation=animation;animation.finished.catch(()=>{}).finally(()=>{if(touchEcho===item)clearTouchEcho();});
+   return true;
+  }catch{clearTouchEcho();return false;}
+ }
+ function startTouchTap(event,node){
+  if(event.pointerType!=='touch'||event.type!=='pointerdown'||event.button!==0||!touchEligible(node))return;
+  const r=rect(node);if(!r)return;
+  touchTap.begin(event.pointerId,event.clientX,event.clientY,r);
+  pendingTap={node,id:event.pointerId,theme:theme()};
+ }
+ function finishTouchTap(event){
+  const item=pendingTap;if(!item||item.id!==event.pointerId)return;
+  pendingTap=null;
+  const r=rect(item.node);
+  if(event.type==='pointerup'&&event.pointerType==='touch'&&event.isPrimary&&r&&
+     item.theme===theme()&&item.node.contains(event.target)&&touchEligible(item.node)&&
+     touchTap.finish(item.id,event.clientX,event.clientY,r))animateTouchEcho(item.node);
+  touchTap.cancel();
+ }
+ function checkTouchFeedback(){
+  if(pendingTap&&(!rect(pendingTap.node)||!touchEligible(pendingTap.node)||pendingTap.theme!==theme())||
+     touchEcho&&(!rect(touchEcho.node)||!touchEligible(touchEcho.node)||touchEcho.theme!==theme()||touchEcho.clip.parentNode!==touchEcho.node))clearTouchFeedback();
  }
  function paintGleam(){
   gleamFrame=0;if(!moving()||!gleam||!point){removeGleam();return;}
@@ -463,6 +523,11 @@ export function mountValentiaGlass(picker){
   gleam.node.style.setProperty(GLEAM[0],pct((point.x-r.left)*100/r.width));gleam.node.style.setProperty(GLEAM[1],pct((point.y-r.top)*100/r.height));gleam.node.dataset.valentiaGleam='';
  }
  function follow(event){
+  if(event.type==='pointerdown')clearTouchFeedback();
+  if(event.pointerType==='touch'&&event.type==='pointermove'){
+   if(pendingTap?.id===event.pointerId)touchTap.move(event.pointerId,event.clientX,event.clientY);
+   return;
+  }
   if(!moving()||!event.isPrimary||event.type!=='pointerdown'&&event.pointerType==='touch')return;
   const field=event.target?.closest?.(FIELD_TARGET),node=field||event.target?.closest?.(BUTTONS);
   const card=Boolean(!field&&node?.matches('.list-item')),command=Boolean(!field&&!card&&node?.matches(COMMAND_LIGHT_TARGETS));
@@ -474,9 +539,17 @@ export function mountValentiaGlass(picker){
    removeGleam();if(!field&&!card&&!command&&getComputedStyle(node).backgroundImage!=='none')return;
    gleam={node,field:Boolean(field),card,command,vars:vars(node,field?FIELD_GLEAM:card?CARD_GLEAM:command?COMMAND_GLEAM:GLEAM)};
   }
+  if(command)startTouchTap(event,node);
   point={x:event.clientX,y:event.clientY};if(!gleamFrame)gleamFrame=requestAnimationFrame(paintGleam);
  }
- function leave(event){if(!gleam)return;if(event.type==='pointerout'&&event.relatedTarget instanceof Node&&gleam.node.contains(event.relatedTarget))return;if(event.type==='pointerup'&&event.pointerType==='mouse')return;removeGleam();}
+ function leave(event){
+  if(event.type==='pointerout'&&event.relatedTarget instanceof Node&&(gleam?.node.contains(event.relatedTarget)||pendingTap?.node.contains(event.relatedTarget)))return;
+  if(event.type==='pointerup'&&event.pointerType==='mouse')return;
+  if(pendingTap&&pendingTap.id!==event.pointerId)return;
+  removeGleam();
+  if(event.type==='pointerup'||event.type==='pointercancel')finishTouchTap(event);
+  else if(pendingTap?.id===event.pointerId)cancelPendingTap();
+ }
  function loadEngine(){if(!enginePromise)enginePromise=import('./engine.js').then(api=>{engine=api;schedule();return api;},()=>null);}
  function springVariables(){
   if(!engine||curves)return;
@@ -492,8 +565,9 @@ export function mountValentiaGlass(picker){
    stopSweep();visualTheme='';root.dataset.valentiaOptics='classic';themeKey='';listKey=null;guideWasOpen=!!guide?.open;return;
   }
   if(disclosure&&!disclosure.node.isConnected)stopDisclosure();
-  if(visualTheme&&visualTheme!==theme()){stopRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();localSweep();}
+  if(visualTheme&&visualTheme!==theme()){clearTouchFeedback();stopRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();localSweep();}
   visualTheme=theme();
+  checkTouchFeedback();
   if(!shellEffects()){stopRim();stopSweep();clearCardArrivals();}
   if(preparationRim&&(!shellEffects()||!preparation.open||!rect(preparation)||preparationRim.theme!==theme()||preparationRim.clip.parentNode!==preparation))clearPreparationRim();
   if(gleam?.field&&(!shellEffects()||!rect(gleam.node)||!isNativeGlassField(gleam.node)))removeGleam();
@@ -526,20 +600,25 @@ export function mountValentiaGlass(picker){
   if(guide?.open&&!guideWasOpen){stopOptics();animateGuideRim();}
   guideWasOpen=!!guide?.open;
   updateRim();updateOptics();
+  checkTouchFeedback();
   if(gleam?.command&&!commandLightEligible(gleam.node))removeGleam();
  }
  function schedule(){if(!frame&&!disposed)frame=requestAnimationFrame(render);}
  const observer=new MutationObserver(changes=>{
-  if(changes.some(change=>change.type==='attributes'||[...change.addedNodes,...change.removedNodes].some(n=>n.nodeType!==1||!n.matches('[data-valentia-rim-clip],[data-valentia-card-arrival-clip],[data-schola-optics-canvas]'))))schedule();
+  // Native selection/theme/modal updates invalidate the gesture even
+  // before the next rendering frame. Ignore our own decorative children.
+  if(pendingTap||touchEcho)checkTouchFeedback();
+  if(changes.some(change=>change.type==='attributes'||[...change.addedNodes,...change.removedNodes].some(n=>n.nodeType!==1||!n.matches('[data-valentia-rim-clip],[data-valentia-card-arrival-clip],[data-schola-optics-canvas],[data-valentia-touch-clip]'))))schedule();
  });
  observer.observe(root,{attributes:true,attributeFilter:['data-theme']});
  if(main)observer.observe(main,{childList:true});
  if(nav)observer.observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-current']});
  for(const node of doc.querySelectorAll('dialog,.device-preparation,'+COMMANDS))observer.observe(node,{attributes:true,attributeFilter:['open','hidden','disabled','aria-expanded']});
- picker.addEventListener('change',()=>{clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();if(MODES.has(picker.value)){choice=picker.value;try{localStorage.setItem(STYLE_KEY,choice);}catch{}}if(frame)cancelAnimationFrame(frame);frame=0;render();},{signal});
- for(const q of [motion,transparency,contrast,forced])q.addEventListener('change',schedule,{signal});
+ picker.addEventListener('change',()=>{clearTouchFeedback();clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();if(MODES.has(picker.value)){choice=picker.value;try{localStorage.setItem(STYLE_KEY,choice);}catch{}}if(frame)cancelAnimationFrame(frame);frame=0;render();},{signal});
+ for(const q of [motion,transparency,contrast,forced])q.addEventListener('change',()=>{clearTouchFeedback();schedule();},{signal});
  doc.addEventListener('click',event=>{
   if(gleam?.command)removeGleam();
+  if(pendingTap&&!pendingTap.node.contains(event.target)||touchEcho&&!touchEcho.node.contains(event.target))clearTouchFeedback();
   const details=event.target?.closest?.('summary')?.parentElement;
   // Only public explanatory disclosures; never the backup/QR/answer form.
   const explanatory=details?.matches('.inscription-translation')||details?.matches('#main details')&&details.querySelector(':scope>summary')?.textContent==='Contexto histórico';
@@ -553,6 +632,7 @@ export function mountValentiaGlass(picker){
  doc.addEventListener('toggle',event=>{
   const details=event.target,time=intents.get(details);intents.delete(details);
   if(details===preparation){
+   clearTouchFeedback();
    if(details.open&&time!==undefined&&performance.now()-time<650)animatePreparationRim();
    else clearPreparationRim();
    schedule();return;
@@ -563,14 +643,18 @@ export function mountValentiaGlass(picker){
  },{signal,capture:true});
  function interrupt(event){for(const host of [...cardArrivals.keys()])if(host.contains(event.target)||!shellEffects())clearCardArrival(host);if(gleam?.card&&!shellEffects())removeGleam();if(preparationRim&&preparation.contains(event.target))clearPreparationRim();if(guideRim&&guide.contains(event.target))clearGuideRim();if(disclosure?.node.contains(event.target)&&!event.target.closest('summary'))stopDisclosure();for(const node of [...animations.keys()])if(node.contains(event.target))cancel(node);schedule();}
  doc.addEventListener('close',event=>{if(event.target===guide){clearGuideRim();schedule();}},{signal,capture:true});
- doc.addEventListener('scroll',event=>{clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();if(guideRim&&(event.target===guide||guide.contains(event.target)))clearGuideRim();},{signal,capture:true,passive:true});
- doc.addEventListener('focusin',event=>{if(gleam?.command)removeGleam();interrupt(event);},{signal,capture:true});doc.addEventListener('focusout',()=>{if(gleam?.command)removeGleam();schedule();},{signal,capture:true});doc.addEventListener('pointerdown',interrupt,{signal,capture:true,passive:true});
+ doc.addEventListener('scroll',event=>{clearTouchFeedback();clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();if(guideRim&&(event.target===guide||guide.contains(event.target)))clearGuideRim();},{signal,capture:true,passive:true});
+ function focusTouch(event,target){
+  if(pendingTap&&!pendingTap.node.contains(target)||touchEcho&&!touchEcho.node.contains(target))clearTouchFeedback();
+  if(gleam?.command)removeGleam();
+ }
+ doc.addEventListener('focusin',event=>{focusTouch(event,event.target);interrupt(event);},{signal,capture:true});doc.addEventListener('focusout',event=>{focusTouch(event,event.relatedTarget);schedule();},{signal,capture:true});doc.addEventListener('pointerdown',interrupt,{signal,capture:true,passive:true});
  for(const type of ['pointerover','pointermove','pointerdown'])doc.addEventListener(type,follow,{signal,capture:true,passive:true});
  for(const type of ['pointerout','pointerup','pointercancel'])doc.addEventListener(type,leave,{signal,capture:true,passive:true});
- for(const type of ['wheel','touchmove'])doc.addEventListener(type,()=>{clearCardArrivals();if(gleam?.card||gleam?.command)removeGleam();},{signal,capture:true,passive:true});
- window.addEventListener('resize',()=>{clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();clearGuideRim();stopDisclosure();stopRim();schedule();},{signal,passive:true});
- window.addEventListener('scroll',()=>{clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();schedule();},{signal,passive:true});window.addEventListener('blur',()=>{stopRim();clearPreparationRim();clearCardArrivals();stopSweep();clearGuideRim();removeGleam();},{signal});doc.addEventListener('visibilitychange',schedule,{signal});
- window.addEventListener('storage',event=>{if(event.key===STYLE_KEY){try{choice=readStyle(localStorage);}catch{}schedule();}},{signal});
+ for(const type of ['wheel','touchmove'])doc.addEventListener(type,()=>{clearTouchFeedback();clearCardArrivals();if(gleam?.card||gleam?.command)removeGleam();},{signal,capture:true,passive:true});
+ window.addEventListener('resize',()=>{clearTouchFeedback();clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();clearGuideRim();stopDisclosure();stopRim();schedule();},{signal,passive:true});
+ window.addEventListener('scroll',()=>{clearTouchFeedback();clearPreparationRim();clearCardArrivals();if(gleam?.field||gleam?.card||gleam?.command)removeGleam();stopSweep();schedule();},{signal,passive:true});window.addEventListener('blur',()=>{clearTouchFeedback();stopRim();clearPreparationRim();clearCardArrivals();stopSweep();clearGuideRim();removeGleam();},{signal});doc.addEventListener('visibilitychange',()=>{if(doc.hidden)clearTouchFeedback();schedule();},{signal});
+ window.addEventListener('storage',event=>{if(event.key===STYLE_KEY){clearTouchFeedback();try{choice=readStyle(localStorage);}catch{}schedule();}},{signal});
  window.addEventListener('pagehide',()=>{stopSweep();stopOptics();cancelAll();removeRim();removeGleam();syncCardCommands();},{signal});
  window.addEventListener('pageshow',()=>{try{choice=readStyle(localStorage);}catch{}schedule();},{signal});
  render();
