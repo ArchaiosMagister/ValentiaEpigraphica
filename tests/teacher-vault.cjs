@@ -40,6 +40,24 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await p.locator('#roster-names').fill('Andrea\nManuel');
   await p.getByRole('button',{name:'Generar código'}).click();
   await p.getByText(/Código generado:/).waitFor();
+  // Both long teacher labels must stay entirely inside their controls,
+  // even when disabled until the roster is ready. No ranking is closed.
+  for(const width of [320,375,390,412]){
+   await p.setViewportSize({width,height:844});
+   for(const selector of ['#dashboard-ranking','#close-ranking']){
+    const control=p.locator(selector);
+    await control.scrollIntoViewIfNeeded();
+    const sample=await control.evaluate(e=>{
+     const r=e.getBoundingClientRect(),range=document.createRange();
+     range.selectNodeContents(e);
+     const text=[...range.getClientRects()].filter(t=>t.width>2&&t.height>2);
+     return {height:r.height,label:e.textContent.trim(),contained:text.length>0&&text.every(t=>t.left>=r.left-2&&t.right<=r.right+2&&t.top>=r.top-2&&t.bottom<=r.bottom+2),overflow:document.documentElement.scrollWidth-innerWidth};
+    });
+    assert.ok(sample.height>=44&&sample.contained&&sample.overflow<=1,selector+' '+JSON.stringify(sample));
+   }
+  }
+  await p.setViewportSize({width:1280,height:720});
+
   const code=await p.locator('#roster strong').textContent();
   const raw=await p.evaluate(()=>localStorage.getItem('ve-teacher-vault-v1'));
   assert.ok(!raw.includes(code)&&!raw.includes('Manuel'));
