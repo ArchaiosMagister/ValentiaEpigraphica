@@ -568,3 +568,15 @@ body.presenting .demo-entry{display:none}
 
 /* Keep QR modules sharp and independent of theme. */
 .result-qr,#student-access-qr{color-scheme:light;forced-color-adjust:none;background:#fff}.result-qr svg,#student-access-qr svg{shape-rendering:crispEdges;aspect-ratio:1}
+
+/* Audit 2026-12-13: WebKit can wrap the native text of these long
+   buttons outside its 44px face. Keep the whole label in the layout. */
+@media screen and (max-width:480px){
+  :is(#group-form button[type=submit],#dashboard-ranking,#close-ranking){
+    -webkit-appearance:none;appearance:none;
+    display:flex;align-items:center;justify-content:center;
+    width:100%;min-width:0;height:auto;min-height:44px;
+    padding:9px 13px;white-space:normal;overflow-wrap:anywhere;
+    line-height:1.35;text-align:center
+  }
+}
